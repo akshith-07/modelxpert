@@ -1,0 +1,184 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight, ClipboardList, RefreshCw, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { can, useProject } from "@/components/project-context";
+import { TraceDrawer } from "@/components/trace-drawer";
+import { Badge, Button, Empty, ErrorBox, PageHeader, Select, Spinner, Stat, StatusBadge, Table, Td } from "@/components/ui";
+import { api, post } from "@/lib/api";
+import { ago, ms, num, usd } from "@/lib/format";
+
+type Facet = { value: string; count: number };
+type Facets = {
+  total: number; statuses: Facet[]; sources: Facet[]; variants: Facet[];
+  experiments: (Facet & { name: string; status: string | null })[];
+  configs: (Facet & { name: string; model: string | null })[];
+};
+type TraceRow = {
+  id: string; status: string; source: string; routing: string | null; experiment_id: string | null; variant_key: string | null;
+  config_id: string | null; config_name: string | null; identity: string | null; latency_ms: number | null;
+  input_tokens: number | null; output_tokens: number | null; cost_usd: number | null; events_status: string;
+  quality_score: number | null; error: string | null; created_at: string;
+};
+
+const FILTER_KEYS = ["status", "source", "experiment_id", "config_id", "variant"] as const;
+type Filters = Partial<Record<(typeof FILTER_KEYS)[number], string>>;
+const PAGE_SIZES = [25, 50, 100];
+
+export default function TracesPage() {
+  const { project, me } = useProject();
+  const qc = useQueryClient();
+  const [filters, setFilters] = useState<Filters>({});
+  const [offset, setOffset] = useState(0);
+  const [limit, setLimit] = useState(50);
+  const [live, setLive] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+
+  // Allow deep links such as /traces?experiment_id=exp_123
+  useEffect(() => {
+    const sp = new URLSearchParams(window.location.search);
+    const init: Filters = {};
+    FILTER_KEYS.forEach((k) => { const v = sp.get(k); if (v) init[k] = v; });
+    if (Object.keys(init).length) setFilters(init);
+  }, []);
+
+  useEffect(() => { setOffset(0); }, [project?.id]);
+
+  const facets = useQuery({
+    queryKey: ["trace-facets", project?.id], enabled: !!project,
+    queryFn: () => api<Facets>(`/projects/${project!.id}/traces/facets`),
+    refetchInterval: live ? 10000 : false,
+  });
+
+  const params = useMemo(() => {
+    const p = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+    Object.entries(filters).forEach(([k, v]) => v && p.set(k, v));
+    return p.toString();
+  }, [filters, offset, limit]);
+
+  const list = useQuery({
+    queryKey: ["traces", project?.id, params], enabled: !!project,
+    queryFn: () => api<{ total: number; items: TraceRow[] }>(`/projects/${project!.id}/traces?${params}`),
+    refetchInterval: live ? 5000 : false,
+    placeholderData: (prev) => prev,
+  });
+
+  const queue = useMutation({
+    mutationFn: (id: string) => post(`/traces/${id}/review`, { reason: "manually queued from traces" }),
+    onSuccess: () => { toast.success("Added to the review queue"); qc.invalidateQueries({ queryKey: ["reviews"] }); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const setFilter = (k: keyof Filters, v: string) => { setFilters((f) => ({ ...f, [k]: v || undefined })); setOffset(0); };
+  const active = Object.entries(filters).filter(([, v]) => v);
+  const f = facets.data;
+  const expName = (id: string | null) => (id && f?.experiments.find((e) => e.value === id)?.name) || id;
+  const statusCount = (s: string) => f?.statuses.find((x) => x.value === s)?.count ?? 0;
+  const total = list.data?.total ?? 0;
+  const canReview = can(me?.role, "reviewer");
+
+  if (!project) return <div><PageHeader title="Request traces" /><Empty title="No project selected">Create or select a project to see its traces.</Empty></div>;
+
+  return (
+    <div>
+      <PageHeader title="Request traces"
+        description="Every model call in this project: experiment runs, gateway traffic and playground comparisons, with evaluation results, latency and cost."
+        actions={<>
+          <Button variant={live ? "primary" : "secondary"} onClick={() => setLive((v) => !v)} title="Refresh automatically">
+            <RefreshCw className={live ? "h-4 w-4 animate-spin [animation-duration:3s]" : "h-4 w-4"} /> {live ? "Live" : "Paused"}
+          </Button>
+          <Button variant="secondary" onClick={() => { facets.refetch(); list.refetch(); }}>Refresh</Button>
+        </>} />
+
+      {f && f.total > 0 && (
+        <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-5">
+          <Stat label="All traces" value={num(f.total)} hint="whole project" />
+          <Stat label="Passed" value={num(statusCount("passed"))} tone={statusCount("passed") ? "good" : undefined} />
+          <Stat label="Failed" value={num(statusCount("failed"))} tone={statusCount("failed") ? "bad" : undefined} />
+          <Stat label="Errors" value={num(statusCount("error"))} tone={statusCount("error") ? "bad" : undefined} />
+          <Stat label="Unknown" value={num(statusCount("unknown"))} hint="never counted as pass or fail" tone={statusCount("unknown") ? "warn" : undefined} />
+        </div>
+      )}
+
+      <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+        <Select value={filters.status} onChange={(v) => setFilter("status", v)} placeholder="Any status"
+          options={(f?.statuses ?? []).map((s) => ({ value: s.value, label: `${s.value} (${s.count})` }))} />
+        <Select value={filters.source} onChange={(v) => setFilter("source", v)} placeholder="Any source"
+          options={(f?.sources ?? []).map((s) => ({ value: s.value, label: `${s.value} (${s.count})` }))} />
+        <Select value={filters.experiment_id} onChange={(v) => setFilter("experiment_id", v)} placeholder="Any experiment"
+          options={(f?.experiments ?? []).map((e) => ({ value: e.value, label: `${e.name} (${e.count})` }))} />
+        <Select value={filters.config_id} onChange={(v) => setFilter("config_id", v)} placeholder="Any configuration"
+          options={(f?.configs ?? []).map((c) => ({ value: c.value, label: `${c.name}${c.model ? ` · ${c.model}` : ""} (${c.count})` }))} />
+        <Select value={filters.variant} onChange={(v) => setFilter("variant", v)} placeholder="Any variant"
+          options={(f?.variants ?? []).map((s) => ({ value: s.value, label: `${s.value} (${s.count})` }))} />
+      </div>
+      {active.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
+          {active.map(([k, v]) => (
+            <button key={k} onClick={() => setFilter(k as keyof Filters, "")}
+              className="inline-flex items-center gap-1 rounded-md border bg-panel px-2 py-1 hover:bg-panel-2">
+              <span className="text-muted">{k.replace("_id", "")}:</span>
+              <span className="max-w-48 truncate">{k === "experiment_id" ? expName(v!) : k === "config_id" ? (f?.configs.find((c) => c.value === v)?.name ?? v) : v}</span>
+              <X className="h-3 w-3" />
+            </button>
+          ))}
+          <button className="text-muted hover:text-text" onClick={() => { setFilters({}); setOffset(0); }}>Clear all</button>
+        </div>
+      )}
+      <ErrorBox error={facets.error || list.error} />
+
+      {list.isLoading ? <Spinner label="Loading traces…" /> : !list.data?.items.length ? (
+        <Empty title={active.length ? "No traces match these filters" : "No traces yet"}>
+          {active.length ? "Try removing a filter." : "Traces appear here when experiments run, the gateway serves requests or the playground is used."}
+        </Empty>
+      ) : (
+        <>
+          <Table head={["Trace", "Status", "Source", "Experiment / variant", "Configuration", "Latency", "Tokens in/out", "Cost", "Events", "When", ""]}>
+            {list.data.items.map((t) => (
+              <tr key={t.id} className="cursor-pointer hover:bg-panel-2" onClick={() => setOpen(t.id)}>
+                <Td><span className="mono text-xs">{t.id}</span>
+                  {t.error && <div className="mt-0.5 line-clamp-1 max-w-56 text-xs text-bad" title={t.error}>{t.error}</div>}</Td>
+                <Td><StatusBadge status={t.status} /></Td>
+                <Td className="whitespace-nowrap text-xs">{t.source}{t.routing && <span className="text-muted"> · {t.routing}</span>}
+                  {t.source === "playground" && <div className="text-[11px] text-muted">paired, not sent to Flagsmith</div>}</Td>
+                <Td className="text-xs">
+                  {t.experiment_id ? <div className="max-w-48 truncate" title={expName(t.experiment_id) ?? ""}>{expName(t.experiment_id)}</div> : <span className="text-muted">—</span>}
+                  {t.variant_key && <Badge tone="info" className="mt-0.5">{t.variant_key}</Badge>}
+                </Td>
+                <Td className="max-w-56 text-xs"><span className="line-clamp-2">{t.config_name ?? "—"}</span></Td>
+                <Td className="whitespace-nowrap mono text-xs">{ms(t.latency_ms)}</Td>
+                <Td className="whitespace-nowrap mono text-xs">{t.input_tokens ?? "—"} / {t.output_tokens ?? "—"}</Td>
+                <Td className={t.cost_usd == null ? "whitespace-nowrap text-xs text-warn" : "whitespace-nowrap mono text-xs"}>{usd(t.cost_usd, 6)}</Td>
+                <Td>{t.events_status === "none" ? <span className="text-xs text-muted">—</span> : <StatusBadge status={t.events_status} />}</Td>
+                <Td className="whitespace-nowrap text-xs text-muted" >{ago(t.created_at)}</Td>
+                <Td>
+                  {canReview && (
+                    <span onClick={(e) => e.stopPropagation()}>
+                      <Button size="sm" variant="ghost" title="Send to the human review queue" loading={queue.isPending && queue.variables === t.id}
+                        onClick={() => queue.mutate(t.id)}><ClipboardList className="h-3.5 w-3.5" /> Review</Button>
+                    </span>
+                  )}
+                </Td>
+              </tr>
+            ))}
+          </Table>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-muted">
+            <span>{num(offset + 1)}–{num(Math.min(offset + limit, total))} of {num(total)} traces{list.isFetching && " · updating…"}</span>
+            <div className="flex items-center gap-2">
+              <span>Rows</span>
+              <Select className="w-20" value={String(limit)} onChange={(v) => { setLimit(Number(v)); setOffset(0); }}
+                options={PAGE_SIZES.map((n) => ({ value: String(n), label: String(n) }))} />
+              <Button size="sm" variant="secondary" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - limit))}>
+                <ChevronLeft className="h-3.5 w-3.5" /> Prev</Button>
+              <Button size="sm" variant="secondary" disabled={offset + limit >= total} onClick={() => setOffset(offset + limit)}>
+                Next <ChevronRight className="h-3.5 w-3.5" /></Button>
+            </div>
+          </div>
+        </>
+      )}
+      <TraceDrawer id={open} onClose={() => setOpen(null)} />
+    </div>
+  );
+}

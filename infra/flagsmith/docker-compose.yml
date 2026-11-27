@@ -1,0 +1,81 @@
+# Self-hosted Flagsmith for ModelXpert development and demos.
+# Based on https://raw.githubusercontent.com/Flagsmith/flagsmith/main/docker-compose.yml
+# Changes: exposed on port 8810, prefixed container names, experimentation enabled
+# with the built-in Postgres warehouse.
+#
+#   docker compose -f infra/flagsmith/docker-compose.yml up -d
+#   open http://localhost:8810
+
+name: mx-flagsmith
+
+x-flagsmith-env: &flagsmith-env
+  DATABASE_URL: postgresql://postgres:password@postgres:5432/flagsmith
+  USE_POSTGRES_FOR_ANALYTICS: 'true'
+  ENVIRONMENT: production
+  DJANGO_ALLOWED_HOSTS: '*'
+  FLAGSMITH_DOMAIN: localhost:8810
+  DJANGO_SECRET_KEY: modelxpert-local-dev-only
+  WAREHOUSE_CREDENTIALS_SECRET: modelxpert-local-dev-only
+  TASK_RUN_METHOD: TASK_PROCESSOR
+  PROMETHEUS_ENABLED: 'true'
+  # Stores SDK events in the Postgres database above so experiments work locally.
+  EXPERIMENTATION_ENABLED: 'true'
+  # More web capacity: experiments resolve one identity per input and the schema endpoint is slow to render.
+  GUNICORN_WORKERS: '6'
+  GUNICORN_THREADS: '4'
+  GUNICORN_TIMEOUT: '120'
+
+volumes:
+  pgdata:
+
+services:
+  postgres:
+    image: postgres:15.5-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: flagsmith
+    container_name: mx_flagsmith_postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -d flagsmith -U postgres']
+      interval: 2s
+      timeout: 2s
+      retries: 20
+      start_period: 20s
+
+  migrate-db:
+    image: docker.flagsmith.com/flagsmith/flagsmith:latest
+    command: [migrate]
+    environment:
+      <<: *flagsmith-env
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  flagsmith:
+    image: docker.flagsmith.com/flagsmith/flagsmith:latest
+    restart: unless-stopped
+    container_name: mx_flagsmith
+    command: [serve]
+    environment:
+      <<: *flagsmith-env
+    ports:
+      - 8810:8000
+    depends_on:
+      migrate-db:
+        condition: service_completed_successfully
+
+  flagsmith-task-processor:
+    image: docker.flagsmith.com/flagsmith/flagsmith:latest
+    restart: unless-stopped
+    container_name: mx_flagsmith_task_processor
+    command: [run-task-processor]
+    environment:
+      <<: *flagsmith-env
+    depends_on:
+      migrate-db:
+        condition: service_completed_successfully

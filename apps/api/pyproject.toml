@@ -1,0 +1,46 @@
+[project]
+name = "modelxpert-api"
+version = "0.1.0"
+description = "ModelXpert API: AI experimentation platform powered by Flagsmith"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
+    "cryptography>=50.0.2",
+    "email-validator>=2.4.0",
+    "fastapi>=0.165.0",
+    "flagsmith>=6.3",
+    "httpx>=0.29.0",
+    "jsonschema>=4.26.0",
+    "litellm>=1.111.0",
+    "openpyxl>=3.1.5",
+    "pandas>=3.1.1",
+    "pillow>=13.0.0",
+    "psycopg[binary]>=3.3.9",
+    "pydantic-settings>=2.16.3",
+    "pyjwt>=2.15.1",
+    "pymupdf>=2.2",
+    "python-docx>=1.2.0",
+    "python-multipart>=0.0.34",
+    "redis>=8.2.0",
+    "rq>=3.0.0",
+    "sqlalchemy>=2",
+    "sse-starlette>=3.7.1",
+    "uvicorn[standard]>=0.54.0",
+]
+
+["uv_build>=0.12.13,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

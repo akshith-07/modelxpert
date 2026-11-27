@@ -1,0 +1,35 @@
+# ModelXpert backing services (Postgres + Redis).
+# Flagsmith runs separately: infra/flagsmith/docker-compose.yml
+#
+#   docker compose -f infra/docker-compose.yml up -d
+
+name: modelxpert
+
+volumes:
+  mx_pgdata:
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mx_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: modelxpert
+      POSTGRES_PASSWORD: modelxpert
+      POSTGRES_DB: modelxpert
+    ports:
+      - 5544:5432
+    volumes:
+      - mx_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U modelxpert -d modelxpert']
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    container_name: mx_redis
+    restart: unless-stopped
+    ports:
+      - 6390:6379
