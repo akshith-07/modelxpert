@@ -54,8 +54,22 @@ class ExperimentIn(BaseModel):
     variants: list[VariantIn]
 
 
+def _best_chance(e: Experiment) -> dict | None:
+    """Best challenger and its chance to beat control from the stored Flagsmith results (no network call)."""
+    from app.services.experiments.results import flagsmith_summary
+
+    primary = (flagsmith_summary(e).get("metrics") or {}).get("success") or {}
+    inf = {k: v for k, v in (primary.get("inference") or {}).items() if v and v.get("chance_to_win") is not None}
+    if not inf:
+        return None
+    k = max(inf, key=lambda x: inf[x]["chance_to_win"])
+    return {"variant": k, "chance_to_win": inf[k]["chance_to_win"], "lift": inf[k].get("lift"),
+            "as_of": ((e.last_results or {}).get("results") or {}).get("as_of")}
+
+
 def exp_out(db, e: Experiment, detail: bool = False) -> dict:
     d = row(e, None if detail else {"last_results", "preflight"})
+    d["best"] = _best_chance(e)
     d["variants"] = []
     for v in e.variants:
         c = v.config
