@@ -1,11 +1,11 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2, FileArchive, FileJson, FileSpreadsheet, FileText, Upload } from "lucide-react";
+import { FileArchive, FileJson, FileSpreadsheet, FileText, Upload } from "lucide-react";
 import { useRef, useState } from "react";
-import { Badge, Button, cn, ErrorBox, Field, Modal, Select, Spinner, Stat } from "@/components/ui";
+import { Badge, Button, Callout, Code, cn, ErrorBox, Field, KpiCard, Modal, Select, SectionLabel, Spinner } from "@/components/ui";
 import { upload } from "@/lib/api";
-import { bytes, ImportResult, shortValue } from "./shared";
+import { bytes, DROP_STRIPES, dropZoneCls, ImportResult, shortValue } from "./shared";
 
 type Format = "csv" | "xlsx" | "json" | "jsonl" | "zip" | "document";
 
@@ -127,12 +127,12 @@ export function ImportWizard({ open, versionId, versionLabel, onClose, onImporte
     <Modal open={open} onClose={close} title={`Import samples into ${versionLabel}`} wide>
       {result ? (
         <div className="space-y-4">
-          <div className="flex items-center gap-2 text-sm font-medium text-good"><CheckCircle2 className="h-4 w-4" /> Import finished</div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Stat label="Samples added" value={result.added.toLocaleString()} tone="good" />
-            <Stat label="Duplicates skipped" value={result.duplicates_skipped.toLocaleString()} tone={result.duplicates_skipped ? "warn" : undefined}
-              hint="Same sample id or identical input already in this version" />
-            <Stat label="Samples in version" value={result.sample_count.toLocaleString()} />
+          <Callout tone="good" title="Import finished" />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <KpiCard label="Samples added" value={result.added.toLocaleString()} tone="good" />
+            <KpiCard label="Duplicates skipped" value={result.duplicates_skipped.toLocaleString()} tone={result.duplicates_skipped ? "warn" : undefined}
+              foot="Same sample id or identical input already in this version" />
+            <KpiCard label="Samples in version" value={result.sample_count.toLocaleString()} />
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={reset}>Import another file</Button>
@@ -141,23 +141,26 @@ export function ImportWizard({ open, versionId, versionLabel, onClose, onImporte
         </div>
       ) : (
         <div className="space-y-4">
-          <div
+          <div role="button" tabIndex={0} aria-label="Choose a file to import"
+            onDragEnter={(e) => { e.preventDefault(); setDragging(true); }}
             onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
             onDragLeave={() => setDragging(false)}
             onDrop={(e) => { e.preventDefault(); setDragging(false); pick(e.dataTransfer.files?.[0]); }}
             onClick={() => inputRef.current?.click()}
-            className={cn("flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-6 text-center transition",
-              dragging ? "border-accent bg-accent-soft" : "hover:bg-panel-2")}>
-            <FmtIcon className="h-6 w-6 text-muted" />
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); inputRef.current?.click(); } }}
+            style={DROP_STRIPES}
+            className={cn("flex cursor-pointer flex-col items-center justify-center gap-2", dropZoneCls(dragging))}>
+            <FmtIcon className="h-7 w-7 text-accent" />
             {file ? (
               <div className="text-sm">
-                <span className="font-medium">{file.name}</span> <span className="text-muted">· {bytes(file.size)}</span>
-                {fmt && <div className="mt-1"><Badge tone="accent">{FORMAT_INFO[fmt].label}</Badge></div>}
+                <b className="block text-[14px] font-semibold">{file.name}</b> <span className="text-muted">{bytes(file.size)}</span>
+                {fmt && <div className="mt-2"><Badge tone="accent">{FORMAT_INFO[fmt].label}</Badge></div>}
               </div>
             ) : (
               <div className="text-sm">
-                <div className="font-medium">Drop a file or click to choose</div>
+                <b className="block text-[14px] font-semibold">Drop a file or click to choose</b>
                 <div className="mt-1 text-xs text-muted">CSV, XLSX, JSON, JSONL, a ZIP of documents, or a single document (PDF, DOCX, TXT, image). 50 MB max.</div>
+                <div className="mt-3.5 flex flex-wrap justify-center gap-1.5"><Badge>Duplicates skipped</Badge><Badge>Column mapping for tables</Badge></div>
               </div>
             )}
             <input ref={inputRef} type="file" className="hidden" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
@@ -171,15 +174,15 @@ export function ImportWizard({ open, versionId, versionLabel, onClose, onImporte
           {info && (
             <>
               {blockers.length > 0 && (
-                <div className="space-y-1 rounded-lg border border-bad/30 bg-bad-soft px-3 py-2 text-sm text-bad">
-                  {blockers.map((b) => <div key={b} className="flex gap-2"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{b}</div>)}
-                </div>
+                <Callout tone="bad" title={blockers.length === 1 ? blockers[0] : "This file can't be imported yet"}>
+                  {blockers.length > 1 && <ul className="list-disc space-y-0.5 pl-4">{blockers.map((b) => <li key={b}>{b}</li>)}</ul>}
+                </Callout>
               )}
               {tabular && <TableMapping info={info} map={map} setMap={setMap} />}
               {(info.format === "json" || info.format === "jsonl") && <RecordsPreview info={info} />}
               {(info.format === "zip" || info.format === "document") && <DocumentsPreview info={info} />}
 
-              <div className="flex flex-wrap items-center gap-2 rounded-lg bg-panel-2 px-3 py-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2 rounded-[12px] border bg-panel-2 px-3.5 py-2.5 text-xs">
                 <span className="text-muted">Found {info.row_count.toLocaleString()} {info.row_count === 1 ? "item" : "items"}.</span>
                 {tabular && !map.input ? <span className="text-warn">Choose the input column to estimate duplicates.</span> :
                   tabular && dupes.isFetching ? <span className="text-muted">Checking duplicates…</span> :
@@ -194,9 +197,9 @@ export function ImportWizard({ open, versionId, versionLabel, onClose, onImporte
               </div>
               {mappingErrors.map((e) => <ErrorBox key={e} error={new Error(e)} />)}
               {warnings.length > 0 && (
-                <div className="space-y-1 rounded-lg border border-warn/30 bg-warn-soft px-3 py-2 text-xs text-warn">
-                  {warnings.map((w) => <div key={w} className="flex gap-2"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />{w}</div>)}
-                </div>
+                <Callout tone="warn">
+                  {warnings.length === 1 ? warnings[0] : <ul className="list-disc space-y-0.5 pl-4">{warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
+                </Callout>
               )}
               {tabular && <ErrorBox error={dupes.error} />}
             </>
@@ -231,15 +234,16 @@ function TableMapping({ info, map, setMap }: { info: Inspection; map: Mapping; s
       <Field label="Metadata columns" hint="Metadata powers segment analysis in experiment results (e.g. category, complexity, channel).">
         <div className="flex flex-wrap gap-1.5">
           {cols.filter((c) => !used.has(c)).map((c) => (
-            <button key={c} type="button" onClick={() => toggleMeta(c)}
-              className={cn("rounded-md border px-2 py-0.5 text-xs", map.meta.includes(c) ? "border-accent bg-accent-soft text-accent" : "text-muted hover:bg-panel-2")}>
+            <button key={c} type="button" aria-pressed={map.meta.includes(c)} onClick={() => toggleMeta(c)}
+              className={cn("inline-flex h-[30px] items-center rounded-full border px-3 font-mono text-[12px] transition",
+                map.meta.includes(c) ? "border-transparent bg-accent-soft font-medium text-accent" : "bg-panel text-text-2 hover:border-border-strong hover:text-text")}>
               {c}
             </button>
           ))}
           {cols.filter((c) => !used.has(c)).length === 0 && <span className="text-xs text-muted">No remaining columns.</span>}
         </div>
       </Field>
-      <div className="overflow-x-auto rounded-lg border">
+      <div className="overflow-x-auto rounded-[12px] border">
         <table className="w-full text-xs">
           <thead>
             <tr className="border-b bg-panel-2 text-left">
@@ -279,10 +283,10 @@ function TableMapping({ info, map, setMap }: { info: Inspection; map: Mapping; s
 function RecordsPreview({ info }: { info: Inspection }) {
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Stat label="Records" value={info.row_count.toLocaleString()} />
-        <Stat label="With expected output" value={(info.labelled ?? 0).toLocaleString()} />
-        <Stat label="Metadata fields" value={Object.keys(info.metadata_keys ?? {}).length} />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <KpiCard label="Records" value={info.row_count.toLocaleString()} />
+        <KpiCard label="With expected output" value={(info.labelled ?? 0).toLocaleString()} />
+        <KpiCard label="Metadata fields" value={Object.keys(info.metadata_keys ?? {}).length} />
       </div>
       {Object.keys(info.keys ?? {}).length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -292,17 +296,16 @@ function RecordsPreview({ info }: { info: Inspection }) {
         </div>
       )}
       {(info.errors?.length ?? 0) > 0 && (
-        <div className="rounded-lg border border-warn/30 bg-warn-soft px-3 py-2 text-xs text-warn">
-          <div className="mb-1 font-medium">Problems found</div>
+        <Callout tone="warn" title="Problems found">
           <ul className="list-disc space-y-0.5 pl-4">{info.errors!.map((e, i) => <li key={i}>{e}</li>)}</ul>
-        </div>
+        </Callout>
       )}
       {(info.rows?.length ?? 0) > 0 && (
         <div>
-          <div className="mb-1 text-xs text-muted">First {info.rows!.length} records</div>
-          <pre className="mono max-h-64 overflow-auto rounded-lg bg-panel-2 p-3 text-xs">
+          <SectionLabel>First {info.rows!.length} records</SectionLabel>
+          <Code className="max-h-64 overflow-auto whitespace-pre break-normal">
             {info.rows!.map((r) => JSON.stringify(r)).join("\n")}
-          </pre>
+          </Code>
         </div>
       )}
     </div>
@@ -326,12 +329,12 @@ function DocumentsPreview({ info }: { info: Inspection }) {
         </p>
       )}
       {(info.labels?.errors.length ?? 0) > 0 && (
-        <ul className="list-disc space-y-0.5 rounded-lg border border-warn/30 bg-warn-soft py-2 pl-7 pr-3 text-xs text-warn">
-          {info.labels!.errors.map((e, i) => <li key={i}>{e}</li>)}
-        </ul>
+        <Callout tone="warn" title="labels.jsonl problems">
+          <ul className="list-disc space-y-0.5 pl-4">{info.labels!.errors.map((e, i) => <li key={i}>{e}</li>)}</ul>
+        </Callout>
       )}
       {!!info.skipped && <p className="text-xs text-muted">{info.skipped} system or unsafe entries will be ignored.</p>}
-      <div className="max-h-56 overflow-y-auto rounded-lg border">
+      <div className="max-h-56 overflow-y-auto rounded-[12px] border">
         <table className="w-full text-xs">
           <tbody className="divide-y">
             {(info.documents ?? []).map((d) => (

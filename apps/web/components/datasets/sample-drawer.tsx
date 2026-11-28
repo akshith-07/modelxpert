@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Download, ExternalLink, FileText, Lock, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Badge, Button, Code, ErrorBox, Select, Spinner, StatusBadge } from "@/components/ui";
+import { Badge, Button, Callout, Code, ErrorBox, IconTile, SectionLabel, Select, Spinner, StatusBadge, Tile } from "@/components/ui";
 import { api, del, patch } from "@/lib/api";
 import { ago } from "@/lib/format";
 import {
@@ -64,27 +64,26 @@ export function SampleDrawer({ id, canEdit, onClose, onChanged }: {
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onClick={onClose}>
-      <div className="flex h-full w-full max-w-2xl flex-col border-l bg-panel shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="flex h-full w-full max-w-2xl flex-col border-l bg-bg-elev shadow-pop" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="mono truncate text-sm">{s?.external_id ?? id}</span>
+            <span className="mono truncate text-sm font-medium">{s?.external_id ?? id}</span>
             {s && <StatusBadge status={s.version.status} />}
             {s?.split && <Badge tone="info">{s.split}</Badge>}
           </div>
-          <button onClick={onClose} className="rounded p-1 hover:bg-panel-2" aria-label="Close"><X className="h-4 w-4" /></button>
+          <button onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-panel-2 hover:text-text" aria-label="Close"><X className="h-4 w-4" /></button>
         </div>
 
         <div className="flex-1 overflow-y-auto">
           {q.isLoading ? <Spinner /> : q.error ? <div className="p-5"><ErrorBox error={q.error} /></div> : s && (
             <div className="space-y-5 p-5 text-sm">
               {!s.version.editable && (
-                <div className="flex items-start gap-2 rounded-lg border bg-info-soft px-3 py-2 text-xs text-info">
-                  <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <Callout tone="info" icon={Lock}>
                   This sample belongs to frozen version v{s.version.version}. Frozen versions are immutable; create a new version to edit it.
-                </div>
+                </Callout>
               )}
               {s.version.editable && !canEdit && (
-                <p className="rounded-lg bg-panel-2 px-3 py-2 text-xs text-muted">You need the engineer role or higher to edit samples.</p>
+                <p className="rounded-[12px] border bg-panel-2 px-3.5 py-2.5 text-xs text-muted">You need the engineer role or higher to edit samples.</p>
               )}
 
               <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
@@ -97,8 +96,8 @@ export function SampleDrawer({ id, canEdit, onClose, onChanged }: {
 
               {s.file && (
                 <Section title="File">
-                  <div className="flex flex-wrap items-center gap-3 rounded-lg border p-3">
-                    <FileText className="h-5 w-5 text-muted" />
+                  <Tile className="flex flex-wrap items-center gap-3">
+                    <IconTile icon={FileText} />
                     <div className="min-w-0 flex-1">
                       <div className="truncate font-medium">{s.file.filename}</div>
                       <div className="text-xs text-muted">{s.file.mime_type} · {bytes(s.file.size)} · sha256 {s.file.sha256.slice(0, 12)}…</div>
@@ -111,10 +110,10 @@ export function SampleDrawer({ id, canEdit, onClose, onChanged }: {
                     <a href={`${fileUrl}?download=true`} className="inline-flex items-center gap-1 text-xs text-accent hover:underline">
                       <Download className="h-3.5 w-3.5" /> Download
                     </a>
-                  </div>
+                  </Tile>
                   {isImage && s.preview.inline_url && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={fileUrl} alt={s.file.filename} className="mt-2 max-h-80 rounded-lg border object-contain" />
+                    <img src={fileUrl} alt={s.file.filename} className="mt-2 max-h-80 rounded-[12px] border object-contain" />
                   )}
                 </Section>
               )}
@@ -140,10 +139,10 @@ export function SampleDrawer({ id, canEdit, onClose, onChanged }: {
 
               <Section title="Metadata">
                 {s.metadata_invalid && (
-                  <p className="mb-2 rounded-lg bg-warn-soft px-3 py-2 text-xs text-warn">
+                  <Callout tone="warn" className="mb-2">
                     The stored metadata for this sample is not a set of field/value pairs, so it is shown as empty.
                     {editable ? " Saving replaces it with the fields below." : ""}
-                  </p>
+                  </Callout>
                 )}
                 <KeyValueEditor rows={meta} onChange={setMeta} disabled={!editable} />
                 {parsedMeta.error && <p className="mt-1 text-xs text-bad">{parsedMeta.error}</p>}
@@ -181,9 +180,9 @@ export function SampleDrawer({ id, canEdit, onClose, onChanged }: {
 }
 
 function Info({ k, v, mono }: { k: string; v: string; mono?: boolean }) {
-  return <div><div className="text-muted">{k}</div><div className={mono ? "mono break-all" : "break-words"}>{v}</div></div>;
+  return <div className="rounded-[12px] border bg-panel-2 px-3 py-2"><div className="text-[11px] text-muted">{k}</div><div className={mono ? "mono break-all" : "break-words"}>{v}</div></div>;
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return <div><div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{title}</div>{children}</div>;
+  return <div><SectionLabel>{title}</SectionLabel>{children}</div>;
 }

@@ -4,7 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Button, ErrorBox, Field, Input, Modal, Select, Textarea } from "@/components/ui";
+import { Button, Callout, ErrorBox, Field, Input, Modal, Segmented, Select, Textarea } from "@/components/ui";
 import { del, post } from "@/lib/api";
 import {
   fromKV, ImportResult, KeyValueEditor, KV, parseValue, SPLIT_OPTIONS, ValueEditor, ValueMode, VersionSummary,
@@ -60,10 +60,11 @@ export function AddSampleModal({ open, versionId, onClose, onAdded }: {
       <div className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Field label="Sample id" hint="Optional. Generated when empty."><Input value={extId} onChange={(e) => setExtId(e.target.value)} placeholder="e.g. ticket-0421" /></Field>
-          <Field label="Input kind">
-            <Select value={kind} onChange={(v) => setKind(v as "text" | "structured")}
+          <div>
+            <span className="mb-1.5 block text-[12.5px] font-medium text-text-2">Input kind</span>
+            <Segmented label="Input kind" value={kind} onChange={setKind} className="h-9 items-center"
               options={[{ value: "text", label: "Text" }, { value: "structured", label: "Structured JSON" }]} />
-          </Field>
+          </div>
           <Field label="Split"><Select value={split} onChange={setSplit} options={SPLIT_OPTIONS} placeholder="Unassigned" /></Field>
         </div>
         <Field label={kind === "text" ? "Input text" : "Input JSON"}>
@@ -196,14 +197,13 @@ export function FreezeModal({ open, versionId, versionLabel, summary, onClose, o
   return (
     <Modal open={open} onClose={onClose} title={`Freeze ${versionLabel}?`}>
       <div className="space-y-4 text-sm">
-        <div className="flex items-start gap-2 rounded-lg border bg-info-soft px-3 py-2 text-info">
-          <Lock className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>Frozen versions are immutable and required for experiments. After freezing, samples, expected outputs, metadata and splits
-            can no longer change; create a new version to keep editing.</span>
-        </div>
+        <Callout tone="info" icon={Lock} title="Frozen versions are immutable">
+          Frozen versions are required for experiments. After freezing, samples, expected outputs, metadata and splits
+          can no longer change; create a new version to keep editing.
+        </Callout>
         {summary && (
           <ul className="space-y-1 text-xs">
-            <li><b>{total.toLocaleString()}</b> samples will be frozen.</li>
+            <li><b className="tabular">{total.toLocaleString()}</b> samples will be frozen.</li>
             <li className={summary.unlabelled ? "text-warn" : ""}>
               {summary.unlabelled
                 ? <><b>{summary.unlabelled.toLocaleString()}</b> samples have no expected output. Reference-based evaluators will report them as unknown, never as pass or fail.</>

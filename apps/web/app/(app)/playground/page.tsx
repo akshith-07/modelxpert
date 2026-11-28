@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { FileUp, Info, Play, X } from "lucide-react";
+import { FileText, FileUp, Info, Play, X } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -10,7 +10,7 @@ import { outputText, PlaygroundResult, ResultCard } from "@/components/playgroun
 import { SaveSample } from "@/components/playground/save-sample";
 import { can, useProject } from "@/components/project-context";
 import { TraceDrawer } from "@/components/trace-drawer";
-import { Badge, Button, Card, cn, Empty, ErrorBox, Field, Select, Spinner, Tabs, Textarea } from "@/components/ui";
+import { Badge, Button, Callout, Card, cn, Empty, ErrorBox, Field, IconTile, PageHeader, Segmented, Select, Spinner, Textarea, Tile } from "@/components/ui";
 import { api, post, upload } from "@/lib/api";
 
 const MAX_CONFIGS = 6;
@@ -115,20 +115,12 @@ export default function Playground() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Playground</h1>
-          <p className="mt-1 max-w-3xl text-sm text-muted">Run one input on up to {MAX_CONFIGS} configurations side by side to explore outputs, latency, tokens, cost and evaluation before you design an experiment.</p>
-        </div>
-      </div>
+      <PageHeader title="Playground"
+        description={`Run one input on up to ${MAX_CONFIGS} configurations side by side to explore outputs, latency, tokens, cost and evaluation before you design an experiment.`} />
 
-      <div className="mb-5 flex gap-3 rounded-xl border border-info/40 bg-info-soft px-4 py-3 text-info">
-        <Info className="mt-0.5 h-5 w-5 shrink-0" />
-        <div>
-          <div className="text-sm font-semibold">Paired comparison: not an experiment, nothing is sent to Flagsmith</div>
-          <p className="mt-0.5 text-xs opacity-90">Every selected configuration answers the same hand-picked input. Results are stored as playground traces, are never randomized and never count as experiment evidence. To decide between configurations, run an <Link href="/experiments/new" className="underline">experiment</Link>.</p>
-        </div>
-      </div>
+      <Callout tone="warn" icon={Info} className="mb-4" title="Paired comparison, not an experiment. Nothing is sent to Flagsmith.">
+        Every selected configuration answers the same hand-picked input. Results are stored as playground traces, are never randomized and never count as experiment evidence. To decide between configurations, run an <Link href="/experiments/new">experiment</Link>.
+      </Callout>
 
       <div className="grid gap-4 xl:grid-cols-5">
         <Card className="xl:col-span-2" title="Configurations" subtitle={`${selected.length} of ${MAX_CONFIGS} selected · each is one immutable model + prompt version`}
@@ -136,24 +128,24 @@ export default function Playground() {
           {configs.isLoading ? <Spinner /> : configs.error ? <ErrorBox error={configs.error} /> : !list.length ? (
             <Empty title="No configurations yet" action={<Link className="text-sm text-accent" href="/configurations">Create a configuration</Link>}>A configuration pairs a model with a published prompt version.</Empty>
           ) : (
-            <ul className="max-h-[26rem] space-y-1.5 overflow-y-auto pr-1">
+            <ul className="-mx-1 max-h-[26rem] space-y-2 overflow-y-auto px-1 py-1">
               {list.map((c) => {
                 const idx = selected.indexOf(c.id);
                 const on = idx >= 0;
                 return (
                   <li key={c.id}>
-                    <button type="button" onClick={() => toggle(c.id)}
-                      className={cn("flex w-full items-start gap-3 rounded-lg border px-3 py-2 text-left transition", on ? "border-accent bg-accent-soft/50" : "hover:bg-panel-2")}>
-                      <span className={cn("mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded text-[11px] font-semibold", on ? "bg-accent text-white" : "border text-muted")}>{on ? LABELS[idx] : ""}</span>
+                    <Tile active={on} onClick={() => toggle(c.id)} className="flex items-start gap-3 px-3 py-2.5">
+                      <span aria-hidden="true" className={cn("mt-0.5 grid h-5 w-5 flex-none place-items-center rounded-[6px] text-[11px] font-semibold",
+                        on ? "bg-accent text-white" : "border border-border-strong bg-panel")}>{on ? LABELS[idx] : ""}</span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">{c.name}</span>
-                        <span className="block truncate text-xs text-muted">{c.model.display_name} ({c.model.provider}) · {c.prompt.template_name} v{c.prompt.version}{c.prompt.status !== "published" ? ` (${c.prompt.status})` : ""}</span>
+                        <span className="block truncate text-[13.5px] font-medium">{c.name}</span>
+                        <span className="block truncate text-xs text-muted"><span className="mono">{c.model.display_name}</span> ({c.model.provider}) · {c.prompt.template_name} v{c.prompt.version}{c.prompt.status !== "published" ? ` (${c.prompt.status})` : ""}</span>
                       </span>
                       <span className="flex shrink-0 flex-wrap justify-end gap-1">
                         {c.response_format === "json" && <Badge tone="info">json</Badge>}
                         {(c.model.capabilities ?? []).includes("vision") && <Badge>vision</Badge>}
                       </span>
-                    </button>
+                    </Tile>
                   </li>
                 );
               })}
@@ -161,10 +153,10 @@ export default function Playground() {
           )}
         </Card>
 
-        <Card className="xl:col-span-3" title="Input">
-          <Tabs value={mode} onChange={(v) => setMode(v as InputMode)} tabs={[
+        <Card className="xl:col-span-3" title="Input"
+          actions={<Segmented label="Input type" size="sm" value={mode} onChange={setMode} options={[
             { value: "text", label: "Text" }, { value: "json", label: "Structured JSON" }, { value: "file", label: "File" },
-          ]} />
+          ]} />}>
           {mode === "text" && <Textarea className="min-h-36" value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste the input exactly as your users would send it" />}
           {mode === "json" && <>
             <Textarea className="min-h-36" value={jsonText} onChange={(e) => setJsonText(e.target.value)} placeholder='{"customer": "…", "message": "…"}' />
@@ -173,17 +165,20 @@ export default function Playground() {
           {mode === "file" && (
             <div>
               {file ? (
-                <div className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm">
-                  <div className="min-w-0"><div className="truncate font-medium">{file.filename}</div><div className="text-xs text-muted">{file.mime_type} · {kb(file.size)} · sent as {fileKind(file.mime_type)}</div></div>
+                <Tile className="flex items-center gap-3 text-sm">
+                  <IconTile icon={FileText} />
+                  <div className="min-w-0 flex-1"><div className="truncate font-medium">{file.filename}</div><div className="text-xs text-muted"><span className="mono">{file.mime_type}</span> · {kb(file.size)} · sent as {fileKind(file.mime_type)}</div></div>
                   <Button size="sm" variant="ghost" onClick={() => setFile(null)}><X className="h-3.5 w-3.5" /> Remove</Button>
-                </div>
+                </Tile>
               ) : (
-                <label className={cn("flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed px-4 py-8 text-center text-sm text-muted hover:bg-panel-2", (!canRun || uploading) && "pointer-events-none opacity-60")}>
-                  {uploading ? <Spinner label="Uploading…" /> : <><FileUp className="h-5 w-5" /><span>Upload a PDF, image, Word, spreadsheet, JSON or text file</span><span className="text-xs">50 MB max</span></>}
+                <label style={{ backgroundImage: "repeating-linear-gradient(-45deg, transparent 0 10px, var(--grid) 10px 11px)" }}
+                  className={cn("flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[14px] border-[1.5px] border-dashed border-border-strong px-6 py-[26px] text-center text-sm transition-colors hover:border-accent hover:bg-accent-soft focus-within:border-accent",
+                    (!canRun || uploading) && "pointer-events-none opacity-60")}>
+                  {uploading ? <Spinner label="Uploading…" /> : <><FileUp className="h-7 w-7 text-accent" /><b className="text-[14px] font-semibold">Upload a PDF, image, Word, spreadsheet, JSON or text file</b><span className="text-xs text-muted">50 MB max</span></>}
                   <input type="file" className="hidden" disabled={!canRun || uploading} onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} />
                 </label>
               )}
-              {visionMissing.length > 0 && <p className="mt-2 text-xs text-warn">Images need a vision-capable model. These configurations will return a capability error instead of switching models: {visionMissing.map((id) => cfgById[id]?.name).join(", ")}.</p>}
+              {visionMissing.length > 0 && <Callout tone="warn" className="mt-3">Images need a vision-capable model. These configurations will return a capability error instead of switching models: {visionMissing.map((id) => cfgById[id]?.name).join(", ")}.</Callout>}
             </div>
           )}
 
@@ -201,13 +196,13 @@ export default function Playground() {
                 options={(suites.data ?? []).map((s) => ({ value: s.id, label: s.name }))} />
             </Field>
           </div>
-          {judge && (
-            <p className={cn("mt-2 text-xs", judgeClash.length ? "text-warn" : "text-muted")}>
-              This suite calls the judge model {judge.display_name} for LLM-as-a-judge evaluators{judgeClash.length
-                ? `. It is also the model of ${judgeClash.map((id) => cfgById[id]?.name).join(", ")}: a model grading its own output is biased, so treat those scores with care.`
-                : "."}
-            </p>
-          )}
+          {judge && (judgeClash.length ? (
+            <Callout tone="warn" className="mt-3">
+              This suite calls the judge model <span className="mono">{judge.display_name}</span> for LLM-as-a-judge evaluators. It is also the model of {judgeClash.map((id) => cfgById[id]?.name).join(", ")}: a model grading its own output is biased, so treat those scores with care.
+            </Callout>
+          ) : (
+            <p className="mt-2 text-xs text-muted">This suite calls the judge model <span className="mono">{judge.display_name}</span> for LLM-as-a-judge evaluators.</p>
+          ))}
 
           <div className="mt-4 flex flex-wrap items-center gap-3 border-t pt-4">
             <Button disabled={!canRun || blockers.length > 0} loading={exec.isPending} onClick={() => exec.mutate()}
@@ -222,7 +217,7 @@ export default function Playground() {
         </Card>
       </div>
 
-      <div className="mt-6">
+      <div className="mt-4">
         {exec.isPending ? <Spinner label={`Running ${selected.length} configuration(s)…`} /> : !run ? (
           <Empty title="No results yet">Pick configurations, enter an input and run. Each output appears here with its latency, tokens, cost and evaluation.</Empty>
         ) : (
@@ -231,7 +226,7 @@ export default function Playground() {
               <Badge tone="info">paired comparison</Badge><Badge>sent to Flagsmith: no</Badge>
               <span>{results.length} result(s) stored as playground traces.</span>
             </div>
-            <div className={cn("grid gap-4", results.length > 1 && "md:grid-cols-2", results.length > 2 && "2xl:grid-cols-3")}>
+            <div className={cn("grid gap-4", results.length > 1 && "md:grid-cols-2", results.length > 2 && "xl:grid-cols-3")}>
               {results.map((r, i) => <ResultCard key={r.trace_id ?? i} label={LABELS[i]} config={cfgById[r.config_id]} result={r} onOpenTrace={setTrace} />)}
             </div>
             {results.length > 1 && (

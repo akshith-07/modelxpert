@@ -8,11 +8,11 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ImportWizard } from "@/components/datasets/import-wizard";
 import { SampleDrawer } from "@/components/datasets/sample-drawer";
-import { BrowseResult, Dataset, DatasetVersion, shortValue, VersionSummary } from "@/components/datasets/shared";
+import { BrowseResult, Dataset, DatasetVersion, DistBar, shortValue, VersionStatus, VersionSummary } from "@/components/datasets/shared";
 import { AddSampleModal, FreezeModal, SplitModal } from "@/components/datasets/version-modals";
 import { can, useProject } from "@/components/project-context";
 import {
-  Badge, Button, Card, cn, Empty, ErrorBox, Field, Input, Modal, PageHeader, Select, Spinner, Stat, StatusBadge, Table, Td, Textarea,
+  Badge, Button, Callout, Card, Chips, cn, Empty, ErrorBox, Field, Input, KpiCard, Modal, SectionLabel, Segmented, Select, Spinner, StatusBadge, Table, Td, Textarea,
 } from "@/components/ui";
 import { api, patch, post } from "@/lib/api";
 import { ago } from "@/lib/format";
@@ -96,29 +96,58 @@ export default function DatasetDetail() {
   const s = summary.data;
   const total = browse.data?.total ?? 0;
 
+  const splitCount = (k: string) => s?.splits[k] ?? undefined;
+
   return (
     <div>
       <BackLink />
-      <PageHeader
-        title={<span className="flex flex-wrap items-center gap-2">{d.name} <Badge>{d.input_type}</Badge>
-          {canEdit && <button onClick={() => setModal("edit")} className="rounded p-1 text-muted hover:bg-panel-2" title="Edit name and description"><Pencil className="h-3.5 w-3.5" /></button>}
-        </span>}
-        description={d.description || undefined}
-        actions={version && (
-          <>
-            <a href={`/api/dataset-versions/${vid}/export`} download
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border bg-panel px-3.5 text-sm font-medium hover:bg-panel-2">
-              <Download className="h-4 w-4" /> Export JSONL
-            </a>
-            {canEdit && <Button variant="secondary" loading={newVersion.isPending} onClick={() => newVersion.mutate()}
-              title={`Copy every sample of ${vLabel} into a new draft version`}><GitBranch className="h-4 w-4" /> New version</Button>}
-            {editable && <Button variant="secondary" onClick={() => setModal("freeze")}><Lock className="h-4 w-4" /> Freeze</Button>}
-          </>
-        )} />
+      <section className="relative overflow-hidden rounded-[20px] border p-6 shadow-card"
+        style={{ background: "linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, var(--panel)), var(--panel) 55%)" }}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone="accent">{d.input_type}</Badge>
+          {version && <><span className="mono text-xs text-muted">{vLabel}</span><VersionStatus status={version.status} /></>}
+          {version && (
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <a href={`/api/dataset-versions/${vid}/export`} download
+                className="inline-flex h-[30px] items-center gap-1.5 rounded-[9px] border bg-panel px-2.5 text-[12.5px] font-medium transition hover:border-border-strong hover:bg-panel-2">
+                <Download className="h-4 w-4" /> Export JSONL
+              </a>
+              {canEdit && <Button size="sm" variant="secondary" loading={newVersion.isPending} onClick={() => newVersion.mutate()}
+                title={`Copy every sample of ${vLabel} into a new draft version`}><GitBranch className="h-4 w-4" /> New version</Button>}
+              {editable && <Button size="sm" variant="secondary" onClick={() => setModal("freeze")}><Lock className="h-4 w-4" /> Freeze</Button>}
+            </div>
+          )}
+        </div>
+        <h1 className="mt-3 flex flex-wrap items-center gap-2 text-[24px] font-semibold leading-tight tracking-[-0.03em]">
+          {d.name}
+          {canEdit && <button onClick={() => setModal("edit")} className="grid h-7 w-7 place-items-center rounded-[8px] text-muted transition hover:bg-panel-2 hover:text-text" title="Edit name and description"><Pencil className="h-3.5 w-3.5" /></button>}
+        </h1>
+        {d.description && <p className="mt-1.5 max-w-3xl text-sm text-text-2">{d.description}</p>}
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-muted">
+          <span><b className="font-medium text-text-2">{versions.length}</b> version{versions.length === 1 ? "" : "s"}</span>
+          {version && <span><b className="font-medium text-text-2">{version.sample_count.toLocaleString()}</b> samples in {vLabel}</span>}
+          {version && <span>created <b className="font-medium text-text-2">{ago(version.created_at)}</b></span>}
+          {version?.frozen_at && <span>frozen <b className="font-medium text-text-2">{ago(version.frozen_at)}</b></span>}
+          <span>dataset created <b className="font-medium text-text-2">{ago(d.created_at)}</b></span>
+        </div>
+      </section>
 
-      {!version ? <Empty title="This dataset has no versions" /> : (
-        <div className="space-y-5">
-          <Card>
+      {!version ? <div className="mt-4"><Empty title="This dataset has no versions" /></div> : (
+        <div className="mt-4 space-y-4">
+          <Callout tone={draft ? "warn" : "info"} icon={Lock} title={draft ? "Draft version: samples can still change" : "Frozen version: immutable"}>
+            {draft
+              ? <>Frozen versions are immutable and required for experiments, so freeze {vLabel} before running one on it.</>
+              : <>Ready for experiments. Create a new version to add or edit samples.</>}
+          </Callout>
+
+          <Card title="Version" subtitle={version.notes || undefined}
+            actions={editable && (
+              <>
+                <Button size="sm" variant="secondary" onClick={() => setModal("add")}><Plus className="h-4 w-4" /> Add sample</Button>
+                <Button size="sm" variant="secondary" onClick={() => setModal("split")}><Shuffle className="h-4 w-4" /> Splits</Button>
+                <Button size="sm" onClick={() => setModal("import")}><Upload className="h-4 w-4" /> Import</Button>
+              </>
+            )}>
             <div className="flex flex-wrap items-end gap-4">
               <Field label="Version" className="w-full sm:w-72">
                 <Select value={vid} onChange={setVersionId}
@@ -128,61 +157,60 @@ export default function DatasetDetail() {
                 <StatusBadge status={version.status} />
                 <span>created {ago(version.created_at)}</span>
                 {version.frozen_at && <span>· frozen {ago(version.frozen_at)}</span>}
-                {version.notes && <span>· {version.notes}</span>}
               </div>
-              {editable && (
-                <div className="ml-auto flex flex-wrap gap-2">
-                  <Button variant="secondary" onClick={() => setModal("add")}><Plus className="h-4 w-4" /> Add sample</Button>
-                  <Button variant="secondary" onClick={() => setModal("split")}><Shuffle className="h-4 w-4" /> Splits</Button>
-                  <Button onClick={() => setModal("import")}><Upload className="h-4 w-4" /> Import</Button>
-                </div>
-              )}
             </div>
-            <div className={cn("mt-4 flex items-start gap-2 rounded-lg px-3 py-2 text-xs", draft ? "bg-warn-soft text-warn" : "bg-info-soft text-info")}>
-              <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              {draft
-                ? <span>Draft version: samples can still change. Frozen versions are immutable and required for experiments, so freeze {vLabel} before running one on it.</span>
-                : <span>Frozen version: immutable and ready for experiments. Create a new version to add or edit samples.</span>}
-            </div>
-            {!canEdit && <p className="mt-2 text-xs text-muted">You have read-only access. Engineers and above can import, edit and freeze.</p>}
+            {!canEdit && <p className="mt-3 text-xs text-muted">You have read-only access. Engineers and above can import, edit and freeze.</p>}
             {(version.experiments?.length ?? 0) > 0 && (
-              <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
-                <span className="text-muted">Used by:</span>
-                {version.experiments!.map((e) => (
-                  <Link key={e.id} href={`/experiments/${e.id}`} className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 hover:bg-panel-2">
-                    {e.name} <StatusBadge status={e.status} />
-                  </Link>
-                ))}
+              <div className="mt-3">
+                <SectionLabel>Used by</SectionLabel>
+                <div className="flex flex-wrap gap-1.5 text-xs">
+                  {version.experiments!.map((e) => (
+                    <Link key={e.id} href={`/experiments/${e.id}`} className="inline-flex h-[30px] items-center gap-1.5 rounded-full border bg-panel px-3 transition hover:border-border-strong hover:text-accent">
+                      {e.name} <StatusBadge status={e.status} />
+                    </Link>
+                  ))}
+                </div>
               </div>
             )}
           </Card>
 
           {summary.error ? <ErrorBox error={summary.error} /> : !s ? <Spinner /> : (
             <>
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <Stat label="Samples" value={s.total.toLocaleString()} />
-                <Stat label="With expected output" value={s.labelled.toLocaleString()} hint={s.unlabelled ? `${s.unlabelled.toLocaleString()} unlabelled` : undefined} />
-                <Stat label="Splits" value={["train", "dev", "test"].map((k) => (s.splits[k] ?? 0).toLocaleString()).join(" / ")}
-                  hint={s.splits.unassigned ? `train / dev / test · ${s.splits.unassigned.toLocaleString()} unassigned` : "train / dev / test"} />
-                <Stat label="Input types" value={Object.keys(s.input_types).length || "—"}
-                  hint={Object.entries(s.input_types).map(([k, n]) => `${k} ${n.toLocaleString()}`).join(" · ") || "no samples yet"} />
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <KpiCard label="Samples" value={s.total.toLocaleString()} />
+                <KpiCard label="With expected output" value={s.labelled.toLocaleString()}
+                  delta={s.unlabelled ? `${s.unlabelled.toLocaleString()} unlabelled` : undefined} deltaTone="warn" />
+                <KpiCard label="Splits" value={["train", "dev", "test"].map((k) => (s.splits[k] ?? 0).toLocaleString()).join(" / ")}
+                  foot={s.splits.unassigned ? `train / dev / test · ${s.splits.unassigned.toLocaleString()} unassigned` : "train / dev / test"} />
+                <KpiCard label="Input types" value={Object.keys(s.input_types).length || "—"}
+                  foot={Object.entries(s.input_types).map(([k, n]) => `${k} ${n.toLocaleString()}`).join(" · ") || "no samples yet"} />
               </div>
               <MetadataChips summary={s} filters={filters} onPick={(k, v) => setFilters((f) => (f.metaKey === k && f.metaValue === v ? { ...f, metaKey: "", metaValue: "" } : { ...f, metaKey: k, metaValue: v }))} />
             </>
           )}
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative w-full sm:w-80">
+          <div className="flex flex-wrap items-center gap-3">
+            <Chips label="Split" value={filters.split as string} onChange={(v) => setFilters((f) => ({ ...f, split: v }))}
+              options={[
+                { value: "", label: "All splits", count: s?.total },
+                { value: "train", label: "train", count: splitCount("train") },
+                { value: "dev", label: "dev", count: splitCount("dev") },
+                { value: "test", label: "test", count: splitCount("test") },
+                { value: "unassigned", label: "unassigned", count: splitCount("unassigned") },
+              ]} />
+            <Segmented label="Expected output" size="sm" value={filters.labelled} onChange={(v) => setFilters((f) => ({ ...f, labelled: v }))}
+              options={[
+                { value: "", label: "All" },
+                { value: "true", label: <>Has expected output{s && <span className="mono text-[11px] opacity-80">{s.labelled.toLocaleString()}</span>}</> },
+                { value: "false", label: <>No expected output{s && <span className="mono text-[11px] opacity-80">{s.unlabelled.toLocaleString()}</span>}</> },
+              ]} />
+            {filters.metaKey && <Badge tone="accent"><span className="mono">{filters.metaKey}</span> = {filters.metaValue}
+              <button onClick={() => setFilters((f) => ({ ...f, metaKey: "", metaValue: "" }))} aria-label="Remove filter"><X className="h-3 w-3" /></button></Badge>}
+            {filtersActive && <Button variant="ghost" size="sm" onClick={() => { setFilters(NO_FILTERS); setSearch(""); }}>Clear filters</Button>}
+            <div className="relative w-full sm:ml-auto sm:w-80">
               <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted" />
               <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search id, input or expected output" className="pl-8" />
             </div>
-            <Select value={filters.split} onChange={(v) => setFilters((f) => ({ ...f, split: v }))} placeholder="All splits" className="w-36"
-              options={[{ value: "train", label: "train" }, { value: "dev", label: "dev" }, { value: "test", label: "test" }, { value: "unassigned", label: "unassigned" }]} />
-            <Select value={filters.labelled} onChange={(v) => setFilters((f) => ({ ...f, labelled: v }))} placeholder="Labelled or not" className="w-44"
-              options={[{ value: "true", label: "Has expected output" }, { value: "false", label: "No expected output" }]} />
-            {filters.metaKey && <Badge tone="accent">{filters.metaKey} = {filters.metaValue}
-              <button onClick={() => setFilters((f) => ({ ...f, metaKey: "", metaValue: "" }))} aria-label="Remove filter"><X className="h-3 w-3" /></button></Badge>}
-            {filtersActive && <Button variant="ghost" size="sm" onClick={() => { setFilters(NO_FILTERS); setSearch(""); }}>Clear filters</Button>}
           </div>
 
           {browse.error ? <ErrorBox error={browse.error} /> : browse.isLoading ? <Spinner /> : total === 0 ? (
@@ -198,7 +226,7 @@ export default function DatasetDetail() {
             <>
               <Table head={["Sample", "Input", "Expected output", "Metadata", "Split"]} className={cn(browse.isFetching && "opacity-70")}>
                 {browse.data!.items.map((r) => (
-                  <tr key={r.id} className="cursor-pointer hover:bg-panel-2" onClick={() => setSample(r.id)}>
+                  <tr key={r.id} className="cursor-pointer" onClick={() => setSample(r.id)}>
                     <Td className="mono text-xs whitespace-nowrap">{r.external_id}</Td>
                     <Td className="min-w-64 max-w-xl">
                       <div className="flex items-start gap-1.5">
@@ -219,7 +247,7 @@ export default function DatasetDetail() {
                 ))}
               </Table>
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-                <span>Showing {(offset + 1).toLocaleString()}–{Math.min(offset + PAGE, total).toLocaleString()} of {total.toLocaleString()}{filtersActive && " matching"} samples</span>
+                <span className="tabular">Showing {(offset + 1).toLocaleString()}–{Math.min(offset + PAGE, total).toLocaleString()} of {total.toLocaleString()}{filtersActive && " matching"} samples</span>
                 <div className="flex gap-2">
                   <Button variant="secondary" size="sm" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>Previous</Button>
                   <Button variant="secondary" size="sm" disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)}>Next</Button>
@@ -256,32 +284,27 @@ function MetadataChips({ summary, filters, onPick }: { summary: VersionSummary; 
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const fields = Object.entries(summary.metadata_summary);
   if (!fields.length) {
-    return <p className="text-xs text-muted">No metadata yet. Metadata fields (category, complexity, channel…) enable segment analysis in experiment results.</p>;
+    return <Callout tone="info">No metadata yet. Metadata fields (category, complexity, channel…) enable segment analysis in experiment results.</Callout>;
   }
   return (
     <Card title="Metadata" subtitle="Values per field across this version. Click a value to filter the samples.">
-      <div className="space-y-2.5">
+      <div className="space-y-4">
         {fields.map(([field, values]) => {
           const entries = Object.entries(values);
           const shown = expanded[field] ? entries : entries.slice(0, CHIP_LIMIT);
           const covered = entries.reduce((a, [, n]) => a + n, 0);
           return (
-            <div key={field} className="flex flex-col gap-1.5 sm:flex-row sm:items-start">
-              <div className="w-40 shrink-0 pt-0.5 text-xs">
-                <span className="font-medium">{field}</span>
-                <span className="ml-1 text-muted">{entries.length} value{entries.length === 1 ? "" : "s"}{covered < summary.total ? ` · ${summary.total - covered} missing` : ""}</span>
+            <div key={field} className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-4">
+              <div className="w-full shrink-0 sm:w-44">
+                <div className="text-xs">
+                  <span className="mono font-medium">{field}</span>
+                  <span className="ml-1 text-muted">{entries.length} value{entries.length === 1 ? "" : "s"}{covered < summary.total ? ` · ${summary.total - covered} missing` : ""}</span>
+                </div>
+                <DistBar values={values} total={summary.total} className="mt-2" />
               </div>
-              <div className="flex flex-wrap gap-1">
-                {shown.map(([v, n]) => {
-                  const active = filters.metaKey === field && filters.metaValue === v;
-                  return (
-                    <button key={v} onClick={() => onPick(field, v)}
-                      className={cn("inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs transition",
-                        active ? "border-accent bg-accent-soft text-accent" : "hover:bg-panel-2")}>
-                      <span className="max-w-48 truncate">{v}</span><span className="text-muted">{n.toLocaleString()}</span>
-                    </button>
-                  );
-                })}
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <Chips label={`Filter by ${field}`} value={filters.metaKey === field ? filters.metaValue : ""} onChange={(v) => onPick(field, v)}
+                  options={shown.map(([v, n]) => ({ value: v, label: <span className="max-w-48 truncate">{v}</span>, count: n }))} />
                 {entries.length > CHIP_LIMIT && (
                   <button className="px-1 text-xs text-accent hover:underline" onClick={() => setExpanded((e) => ({ ...e, [field]: !e[field] }))}>
                     {expanded[field] ? "Show fewer" : `+${entries.length - CHIP_LIMIT} more`}

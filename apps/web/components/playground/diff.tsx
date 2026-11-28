@@ -51,7 +51,7 @@ export function DiffView({ a, b }: { a: string; b: string }) {
         <span className="inline-flex items-center gap-1"><span className="rounded bg-good-soft px-1 text-good">added</span> only in B</span>
         {truncated && <span className="text-warn">Outputs are too long for a word diff; showing both in full.</span>}
       </div>
-      <pre className="mono max-h-[28rem] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-panel-2 p-3 text-xs leading-relaxed">
+      <pre className="mono max-h-[28rem] overflow-auto whitespace-pre-wrap break-words rounded-[12px] border bg-bg-elev p-3.5 text-[12.5px] leading-relaxed text-text-2">
         {parts.map((p, k) => (
           <span key={k} className={cn(p.kind === "add" && "rounded-sm bg-good-soft text-good", p.kind === "del" && "rounded-sm bg-bad-soft text-bad line-through")}>
             {p.text}

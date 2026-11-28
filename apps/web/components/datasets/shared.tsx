@@ -1,7 +1,7 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
-import { Button, cn, Input, Textarea } from "@/components/ui";
+import { Lock, Plus, Trash2 } from "lucide-react";
+import { Badge, Button, cn, Input, Segmented, Textarea } from "@/components/ui";
 
 // ---------------------------------------------------------------- types
 
@@ -168,17 +168,78 @@ export function ValueEditor({ text, mode, onText, onMode, disabled, placeholder,
 }) {
   return (
     <div>
-      <div className="mb-1 flex gap-1">
-        {(["text", "json"] as const).map((m) => (
-          <button key={m} type="button" disabled={disabled} onClick={() => onMode(m)}
-            className={cn("rounded-md px-2 py-0.5 text-xs", mode === m ? "bg-accent-soft text-accent" : "text-muted hover:bg-panel-2")}>
-            {m === "text" ? "Text" : "JSON"}
-          </button>
-        ))}
-      </div>
+      <fieldset disabled={disabled} className="mb-1.5 disabled:opacity-60">
+        <Segmented size="sm" label="Value format" value={mode} onChange={onMode}
+          options={[{ value: "text", label: "Text" }, { value: "json", label: "JSON" }]} />
+      </fieldset>
       <Textarea disabled={disabled} value={text} placeholder={placeholder} onChange={(e) => onText(e.target.value)}
         className={cn("min-h-20", error && "border-bad")} />
       {error && <p className="mt-1 text-xs text-bad">{error}</p>}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- prototype pieces
+
+/** Striped background for dashed drop zones (prototype "drop"). Pair with a background colour class. */
+export const DROP_STRIPES: React.CSSProperties = {
+  backgroundImage: "repeating-linear-gradient(-45deg, transparent 0 10px, var(--grid) 10px 11px)",
+};
+
+/** Dashed, striped drop-zone classes; accent border and tint while dragging or hovered. */
+export const dropZoneCls = (dragging: boolean) =>
+  cn("rounded-[14px] border-[1.5px] border-dashed px-6 py-[26px] text-center transition-colors",
+    dragging ? "border-accent bg-accent-soft" : "border-border-strong hover:border-accent hover:bg-accent-soft");
+
+/** Version status with a lock for frozen versions (prototype datasets table). */
+export function VersionStatus({ status }: { status: string | null | undefined }) {
+  if (status === "frozen") return <Badge tone="info"><Lock className="h-[11px] w-[11px]" />frozen</Badge>;
+  return <Badge>{status ?? "—"}</Badge>;
+}
+
+const SCALE: [RegExp, "good" | "warn" | "bad"][] = [
+  [/^(easy|simple|low|trivial|basic)$/i, "good"],
+  [/^(medium|moderate|mid|normal|intermediate)$/i, "warn"],
+  [/^(hard|complex|high|difficult|advanced)$/i, "bad"],
+];
+const scaleTone = (v: string) => SCALE.find(([re]) => re.test(v.trim()))?.[1];
+const SCALE_ORDER = { good: 0, warn: 1, bad: 2 } as const;
+const SHADES = [100, 72, 52, 36, 24];
+
+/** Field shown in the datasets list: a complexity-like field when present, else the first one. */
+export const distField = (meta: Record<string, Record<string, number>> | undefined): string | null => {
+  const keys = Object.keys(meta ?? {});
+  return keys.find((k) => /complex|difficult/i.test(k)) ?? keys[0] ?? null;
+};
+
+/**
+ * Stacked distribution bar of one metadata field (prototype "dist"). Values that read as an easy/medium/hard
+ * scale use the good/warn/bad colours; other fields use accent shades. Samples without the field are a grey segment.
+ */
+export function DistBar({ values, total, className }: { values: Record<string, number>; total: number; className?: string }) {
+  let entries = Object.entries(values).filter(([, n]) => n > 0);
+  const covered = entries.reduce((a, [, n]) => a + n, 0);
+  const denom = Math.max(total, covered);
+  if (!denom) return null;
+  const scaled = entries.length > 0 && entries.every(([v]) => scaleTone(v));
+  let segs: { label: string; n: number; color: string }[];
+  if (scaled) {
+    entries = [...entries].sort((a, b) => SCALE_ORDER[scaleTone(a[0])!] - SCALE_ORDER[scaleTone(b[0])!]);
+    segs = entries.map(([v, n]) => ({ label: v, n, color: `var(--${scaleTone(v)})` }));
+  } else {
+    entries = [...entries].sort((a, b) => b[1] - a[1]);
+    const top = entries.slice(0, SHADES.length - 1);
+    const rest = entries.slice(SHADES.length - 1).reduce((a, [, n]) => a + n, 0);
+    segs = top.map(([v, n], i) => ({ label: v, n, color: `color-mix(in srgb, var(--accent) ${SHADES[i]}%, var(--panel-3))` }));
+    if (rest) segs.push({ label: "other values", n: rest, color: `color-mix(in srgb, var(--accent) ${SHADES[SHADES.length - 1]}%, var(--panel-3))` });
+  }
+  if (denom > covered) segs.push({ label: "missing", n: denom - covered, color: "var(--panel-3)" });
+  return (
+    <div className={cn("flex h-2 gap-0.5 overflow-hidden rounded-full", className)} role="img"
+      aria-label={segs.map((s) => `${s.label} ${s.n}`).join(", ")}>
+      {segs.map((s) => (
+        <i key={s.label} title={`${s.label}: ${s.n.toLocaleString()}`} className="block h-full" style={{ width: `${(s.n / denom) * 100}%`, background: s.color }} />
+      ))}
     </div>
   );
 }

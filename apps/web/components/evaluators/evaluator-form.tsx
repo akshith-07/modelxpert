@@ -1,7 +1,6 @@
 "use client";
 
-import { AlertTriangle } from "lucide-react";
-import { Field, Select, Textarea } from "@/components/ui";
+import { Callout, Field, Select, Textarea } from "@/components/ui";
 import { Check, JsonInput, ListInput, NumInput, TextInput } from "./fields";
 
 export type Evaluator = { id: string; type: string; config: Record<string, any>; required?: boolean; weight?: number };
@@ -138,7 +137,7 @@ export function EvaluatorConfigForm({ ev, onChange, disabled, judgeModelId, onJu
       return <NumInput disabled={disabled} label="Maximum cost per request (USD)" min={0} value={c.max_usd} onChange={(v) => set("max_usd", v)} placeholder="0.01"
         hint="Unknown for models without pricing: never treated as $0." />;
     case "human_review":
-      return <p className="text-xs text-muted">No configuration. Outputs stay “unknown” for this evaluator until a reviewer scores them on the Reviews page.</p>;
+      return <Callout tone="info" className="text-xs">No configuration. Outputs stay “unknown” for this evaluator until a reviewer scores them on the Reviews page.</Callout>;
     default:
       return <p className="text-xs text-bad">Unknown evaluator type {ev.type}.</p>;
   }
@@ -162,14 +161,11 @@ function JudgeForm({ c, set, disabled, judgeModelId, onJudgeChange, models, conf
         </Field>
         <NumInput disabled={disabled} label="Pass threshold (0–1)" min={0} max={1} step="0.05" value={c.threshold} onChange={(v) => set("threshold", v)} placeholder="0.7" />
       </div>
-      <div className="flex gap-2 rounded-lg border border-warn/40 bg-warn-soft px-3 py-2 text-xs text-warn">
-        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-        <div>
-          The judge must not be one of the models being compared: a model grading its own outputs biases the result.
-          {clashing.length > 0 && <> This model is used by {clashing.length} configuration(s) in this project ({clashing.slice(0, 3).map((x) => x.name).join(", ")}{clashing.length > 3 ? ", …" : ""}). Do not use this suite in experiments that include them.</>}
-          {" "}Every judged output costs one extra model call.
-        </div>
-      </div>
+      <Callout tone="warn" className="text-xs" title="The judge must not be one of the models being compared">
+        A model grading its own outputs biases the result.
+        {clashing.length > 0 && <> This model is used by {clashing.length} configuration(s) in this project ({clashing.slice(0, 3).map((x) => x.name).join(", ")}{clashing.length > 3 ? ", …" : ""}). Do not use this suite in experiments that include them.</>}
+        {" "}Every judged output costs one extra model call.
+      </Callout>
     </div>
   );
 }

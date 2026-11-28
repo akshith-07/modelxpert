@@ -5,7 +5,7 @@ import { DatabaseZap, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Button, Card, ErrorBox, Field, Input, Modal, Select, Spinner } from "@/components/ui";
+import { Button, Card, ErrorBox, Field, IconTile, Input, Modal, Select, Spinner } from "@/components/ui";
 import { api, post } from "@/lib/api";
 
 type Props = {
@@ -52,7 +52,7 @@ export function SaveSample({ projectId, input, expected, metadata, canEdit }: Pr
   });
 
   return (
-    <Card title={<span className="flex items-center gap-2"><DatabaseZap className="h-4 w-4" /> Save as dataset sample</span>}
+    <Card title={<span className="flex items-center gap-2.5"><IconTile icon={DatabaseZap} size="sm" /> Save as dataset sample</span>}
       subtitle="Keep this input for a future experiment. Only draft versions accept samples; frozen versions stay reproducible.">
       {datasets.isLoading ? <Spinner /> : datasets.error ? <ErrorBox error={datasets.error} /> : (
         <div className="space-y-3">

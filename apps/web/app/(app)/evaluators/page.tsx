@@ -6,7 +6,7 @@ import { useState } from "react";
 import { EvaluatorType } from "@/components/evaluators/evaluator-form";
 import { draftFrom, emptyDraft, SuiteBuilder, SuiteDraft, SuiteUsage } from "@/components/evaluators/suite-builder";
 import { can, useProject } from "@/components/project-context";
-import { Badge, Button, cn, Empty, ErrorBox, PageHeader, Spinner } from "@/components/ui";
+import { Badge, Button, Empty, ErrorBox, IconTile, PageHeader, SectionLabel, Spinner, Tile } from "@/components/ui";
 import { api } from "@/lib/api";
 import { ago } from "@/lib/format";
 
@@ -45,35 +45,39 @@ export default function Evaluators() {
         description="Evaluation suites define what a successful output is. Compose evaluators from the registry, set which are required and how they are weighted, then use the suite in the playground and experiments."
         actions={canEdit && <Button onClick={() => startNew()}><Plus className="h-4 w-4" /> New suite</Button>} />
       {error ? <ErrorBox error={error} /> : loading ? <Spinner /> : (
-        <div className="grid gap-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
-          <aside className="space-y-2">
+        <div className="grid gap-4 lg:grid-cols-[17rem_minmax(0,1fr)]">
+          <aside className="min-w-0 space-y-2">
+            {(list.length > 0 || current?.kind === "new") && <SectionLabel>Suites · {list.length}</SectionLabel>}
             {!list.length && current?.kind !== "new" && (
               <Empty title="No suites yet" action={canEdit ? <Button onClick={() => startNew()}>Create a suite</Button> : undefined}>
                 Every experiment needs a suite to decide whether an output succeeded.
               </Empty>
             )}
             {current?.kind === "new" && (
-              <div className="rounded-xl border border-accent bg-accent-soft/40 px-3 py-2.5 text-sm font-medium">{current.draft.name || "New suite"} <Badge tone="accent" className="ml-1">unsaved</Badge></div>
+              <Tile active className="flex items-center gap-2.5">
+                <IconTile icon={Plus} size="sm" />
+                <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium">{current.draft.name || "New suite"}</span>
+                <Badge tone="accent">unsaved</Badge>
+              </Tile>
             )}
             {list.map((s) => {
               const u = usage.data?.[s.id];
               const active = current?.kind === "suite" && current.id === s.id;
               return (
-                <button key={s.id} type="button" onClick={() => setSel({ kind: "suite", id: s.id })}
-                  className={cn("w-full rounded-xl border bg-panel px-3 py-2.5 text-left transition", active ? "border-accent ring-1 ring-accent/40" : "hover:bg-panel-2")}>
-                  <div className="flex items-center gap-2">
-                    <ListChecks className="h-4 w-4 shrink-0 text-muted" />
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{s.name}</span>
+                <Tile key={s.id} active={active} onClick={() => setSel({ kind: "suite", id: s.id })}>
+                  <div className="flex items-center gap-2.5">
+                    <IconTile icon={ListChecks} size="sm" tone={active ? "accent" : "neutral"} />
+                    <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium">{s.name}</span>
                     {u?.locked && <Lock className="h-3.5 w-3.5 shrink-0 text-warn" aria-label="locked" />}
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-1">
+                  <div className="mt-2 flex flex-wrap items-center gap-1">
                     <Badge>{s.evaluators.length} evaluator{s.evaluators.length === 1 ? "" : "s"}</Badge>
                     {u?.is_default && <Badge tone="accent">default</Badge>}
                     {u && u.experiments.length > 0 && <Badge tone="info">{u.experiments.length} experiment{u.experiments.length === 1 ? "" : "s"}</Badge>}
                     {s.judge_model_id && <Badge tone="warn">judge</Badge>}
                   </div>
-                  <div className="mt-1 text-[11px] text-muted">created {ago(s.created_at)}</div>
-                </button>
+                  <div className="mt-1.5 text-[11px] text-muted">created {ago(s.created_at)}</div>
+                </Tile>
               );
             })}
           </aside>
