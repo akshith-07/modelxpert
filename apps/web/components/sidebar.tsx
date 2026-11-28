@@ -8,15 +8,7 @@ import { api, post } from "@/lib/api";
 import { NAV } from "./shell/nav";
 import { cn } from "./ui";
 import { useProject } from "./project-context";
-
-function Logo() {
-  return (
-    <div className="grid h-8 w-8 flex-none place-items-center rounded-[9px] shadow-[0_6px_18px_-6px_var(--accent-ring)]"
-      style={{ background: "conic-gradient(from 210deg, var(--accent), #5fb3ff, var(--good), var(--accent))" }}>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m4 18 5-12 3 7 3-4 5 9" /></svg>
-    </div>
-  );
-}
+import { LogoMark, Wordmark } from "./brand/logo";
 
 export function Sidebar({ collapsed, onToggleCollapse, onOpenPalette, onNavigate }: {
   collapsed: boolean; onToggleCollapse: () => void; onOpenPalette: () => void; onNavigate?: () => void;
@@ -31,10 +23,10 @@ export function Sidebar({ collapsed, onToggleCollapse, onOpenPalette, onNavigate
   return (
     <aside className="flex h-full flex-col border-r bg-bg-elev/90 backdrop-blur-xl" aria-label="Primary">
       <div className={cn("flex items-center gap-2.5 px-4 pt-4 pb-3", collapsed && "justify-center px-0")}>
-        <Logo />
+        <LogoMark size={32} className="drop-shadow-[0_6px_14px_var(--accent-ring)]" title="ModelXpert" />
         {!collapsed && (
           <div className="min-w-0">
-            <div className="text-[14px] font-semibold leading-tight tracking-tight">ModelXpert</div>
+            <Wordmark className="block text-[14px] leading-tight" />
             <div className="truncate text-[11.5px] leading-tight text-muted">{workspace}</div>
           </div>
         )}

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <!-- ModelXpert mark: an M whose middle strokes cross into an X.
+       Two variants cross; the one that goes over lands on the green result dot (the winner). -->
+  <defs>
+    <linearGradient id="mx-bg" x1="4" y1="2" x2="44" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#9a7bff"/>
+      <stop offset=".55" stop-color="#6d63f2"/>
+      <stop offset="1" stop-color="#3f8cff"/>
+    </linearGradient>
+    <linearGradient id="mx-shine" x1="24" y1="0" x2="24" y2="26" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="48" height="48" rx="12" fill="url(#mx-bg)"/>
+  <rect width="48" height="48" rx="12" fill="url(#mx-shine)"/>
+  <g stroke-linecap="round" stroke-width="4.2">
+    <path d="M11 35V13M37 35V13" stroke="#fff"/>
+    <path d="M37 13 18 32" stroke="#fff"/>
+    <path d="M20 22 28.5 30.5" stroke="url(#mx-bg)" stroke-width="7.6"/>
+    <path d="M11 13 30 32" stroke="#fff"/>
+  </g>
+  <circle cx="30" cy="32" r="3.7" fill="#34d3a8" stroke="#fff" stroke-width="2"/>
+</svg>
