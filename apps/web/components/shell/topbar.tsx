@@ -1,11 +1,12 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Menu, Moon, Plus, Search, Sun } from "lucide-react";
+import { Menu, Moon, Search, Sun } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { api } from "@/lib/api";
 import { useProject } from "../project-context";
+import { CreateMenu } from "./create-menu";
 import { navLabel } from "./nav";
 import { useTheme } from "./theme";
 
@@ -42,10 +43,7 @@ export function Topbar({ onMenu, onOpenPalette }: { onMenu: () => void; onOpenPa
         <button className={iconBtn} onClick={toggleTheme} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>
           {theme === "dark" ? <Sun className="h-[17px] w-[17px]" /> : <Moon className="h-[17px] w-[17px]" />}
         </button>
-        <Link href="/experiments/new"
-          className="inline-flex h-[34px] items-center gap-2 rounded-[9px] bg-accent px-3 text-[13px] font-medium text-white shadow-[0_6px_20px_-8px_var(--accent-ring)] transition hover:bg-accent-strong max-sm:w-[34px] max-sm:justify-center max-sm:px-0">
-          <Plus className="h-4 w-4" /><span className="max-sm:hidden">New experiment</span>
-        </Link>
+        <CreateMenu />
       </div>
     </header>
   );
