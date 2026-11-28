@@ -1,13 +1,14 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, ExternalLink, Pause, Play, RefreshCw, Rocket, ShieldAlert, Square, XCircle } from "lucide-react";
+import { ExternalLink, Lock, Pause, Play, RefreshCw, Rocket, Scale, ShieldAlert, Square, Trophy, XCircle } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { can, useProject } from "@/components/project-context";
 import { TraceDrawer } from "@/components/trace-drawer";
-import { Badge, Bar, Button, Card, Code, ErrorBox, Modal, PageHeader, Select, Spinner, Stat, StatusBadge, Table, Tabs, Td, Textarea } from "@/components/ui";
+import { Badge, Bar, Button, Card, ErrorBox, LinkButton, Modal, Select, Spinner, Stat, StatusBadge, Table, Tabs, Td, Textarea } from "@/components/ui";
+import { useThemeVersion } from "@/components/shell/theme";
 import { api, post } from "@/lib/api";
 import { ago, ms, num, pct, signedPct, typeLabel, usd } from "@/lib/format";
 
@@ -51,60 +52,75 @@ export default function ExperimentDetail() {
   const pf = e.preflight;
   const controlKey = e.variants.find((v: any) => v.is_control)?.key;
 
+  const primary = r?.flagsmith?.metrics?.success;
+  const bestKey = r?.decision?.recommendation === "promote_candidate" ? r?.decision?.best_variant : null;
+  const pctDone = pc.total ? pc.processed / pc.total : 0;
+
   return (
     <div>
-      <PageHeader
-        title={<span className="flex items-center gap-2">{e.name} <StatusBadge status={e.status} /></span>}
-        description={<span className="flex flex-wrap items-center gap-2"><Badge tone="accent">{typeLabel[e.type]}</Badge>
-          <span className="mono text-xs">flag: {e.flag_name}</span>
-          {e.flagsmith?.experiment_id && <a className="inline-flex items-center gap-1 text-xs text-accent" target="_blank" rel="noreferrer"
-            href={`${e.flagsmith_dashboard_url}`}>Open Flagsmith <ExternalLink className="h-3 w-3" /></a>}</span>}
-        actions={<>
-          {e.status === "draft" && <>
-            <Button variant="secondary" loading={act.isPending && act.variables?.path === "preflight"} onClick={() => act.mutate({ path: "preflight" })}>Run preflight</Button>
-            <Button loading={act.isPending && act.variables?.path === "launch"} onClick={() => act.mutate({ path: "launch" })}><Play className="h-4 w-4" /> Launch</Button>
-          </>}
-          {e.status === "running" && <Button variant="secondary" onClick={() => act.mutate({ path: "pause" })}><Pause className="h-4 w-4" /> Pause worker</Button>}
-          {["paused", "analysing"].includes(e.status) && e.mode === "offline" && pc.total && pc.processed < pc.total &&
-            <Button variant="secondary" onClick={() => act.mutate({ path: "resume" })}><Play className="h-4 w-4" /> Resume</Button>}
-          {e.status !== "draft" && <Button variant="secondary" loading={refresh.isPending} onClick={() => refresh.mutate()}><RefreshCw className="h-4 w-4" /> Refresh results</Button>}
-          {["analysing", "paused", "running"].includes(e.status) && can(me?.role, "admin") &&
-            <Button variant="secondary" onClick={() => setCompleteOpen(true)}><Square className="h-4 w-4" /> End experiment</Button>}
-          {!["completed", "cancelled", "draft"].includes(e.status) && <Button variant="ghost" onClick={() => act.mutate({ path: "cancel" })}>Cancel</Button>}
-        </>} />
-
-      <div className="mb-4 grid gap-4 lg:grid-cols-3">
-        <Card title="Hypothesis" className="lg:col-span-2">
-          <p className="text-sm">{e.hypothesis}</p>
-          <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted">
-            <span>Mode: {e.mode}</span><span>·</span><span>Rollout {e.rollout_pct}%</span>
-            {e.min_effect != null && <><span>·</span><span>Minimum meaningful lift {signedPct(e.min_effect)}</span></>}
-            {e.cost_budget_usd != null && <><span>·</span><span>Budget ${e.cost_budget_usd}</span></>}
+      <section className="relative overflow-hidden rounded-[20px] border p-6 shadow-card"
+        style={{ background: "linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, var(--panel)), var(--panel) 55%)" }}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone="accent">{typeLabel[e.type]}</Badge>
+          <StatusBadge status={e.status} />
+          <span className="mono text-xs text-muted">flag · {e.flag_name}</span>
+          {e.flagsmith?.experiment_id && <a className="inline-flex items-center gap-1 text-xs text-accent hover:underline" target="_blank" rel="noreferrer"
+            href={`${e.flagsmith_dashboard_url}`}>Open in Flagsmith <ExternalLink className="h-3 w-3" /></a>}
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {e.status === "draft" && <>
+              <Button size="sm" variant="secondary" loading={act.isPending && act.variables?.path === "preflight"} onClick={() => act.mutate({ path: "preflight" })}>Run preflight</Button>
+              <Button size="sm" loading={act.isPending && act.variables?.path === "launch"} onClick={() => act.mutate({ path: "launch" })}><Play className="h-4 w-4" /> Launch</Button>
+            </>}
+            {e.status === "running" && <Button size="sm" variant="secondary" onClick={() => act.mutate({ path: "pause" })}><Pause className="h-4 w-4" /> Pause worker</Button>}
+            {["paused", "analysing"].includes(e.status) && e.mode === "offline" && pc.total && pc.processed < pc.total &&
+              <Button size="sm" variant="secondary" onClick={() => act.mutate({ path: "resume" })}><Play className="h-4 w-4" /> Resume</Button>}
+            {e.status !== "draft" && <Button size="sm" variant="secondary" loading={refresh.isPending} onClick={() => refresh.mutate()}><RefreshCw className="h-4 w-4" /> Refresh results</Button>}
+            {bestKey && <LinkButton href="/deployments" className="h-[30px] px-2.5 text-[12.5px]"><Rocket className="h-4 w-4" /> Request release</LinkButton>}
+            {["analysing", "paused", "running"].includes(e.status) && can(me?.role, "admin") &&
+              <Button size="sm" variant="secondary" onClick={() => setCompleteOpen(true)}><Square className="h-4 w-4" /> End</Button>}
+            {!["completed", "cancelled", "draft"].includes(e.status) && <Button size="sm" variant="ghost" onClick={() => act.mutate({ path: "cancel" })}>Cancel</Button>}
           </div>
-        </Card>
-        <Card title="Progress">
-          <div className="mb-2 flex items-end justify-between">
-            <span className="text-2xl font-semibold">{num(pc.processed)}</span>
-            <span className="text-xs text-muted">{pc.total ? `of ${num(pc.total)} inputs` : "inputs"}</span>
-          </div>
-          <Bar value={pc.total ? pc.processed / pc.total : 0} />
-          <div className="mt-2 flex flex-wrap gap-1">{Object.entries(pc.by_status ?? {}).map(([k, v]) => <Badge key={k} tone={k === "passed" ? "good" : k === "failed" || k === "error" ? "bad" : "neutral"}>{k} {v as number}</Badge>)}</div>
-        </Card>
-      </div>
+        </div>
+        <h1 className="mt-3 text-[24px] font-semibold leading-tight tracking-[-0.03em]">{e.name}</h1>
+        <div className="mt-3 rounded-[12px] border bg-bg/40 px-4 py-3 text-[13.5px] text-text-2">
+          <b className="font-semibold text-text">Hypothesis</b> — {e.hypothesis}
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] text-muted">
+          <span>Mode <b className="font-medium text-text-2">{e.mode}</b></span>
+          <span>Rollout <b className="font-medium text-text-2">{e.rollout_pct}%</b></span>
+          {e.min_effect != null && <span>Minimum lift <b className="font-medium text-text-2">{signedPct(e.min_effect)}</b></span>}
+          {e.cost_budget_usd != null && <span>Budget <b className="font-medium text-text-2">${e.cost_budget_usd}</b></span>}
+          {e.started_at && <span>Started <b className="font-medium text-text-2">{new Date(e.started_at).toLocaleString()}</b></span>}
+          {r && <span>Events <b className="font-medium text-text-2">{num(r.outbox.delivered ?? 0)} delivered · {r.outbox.pending ?? 0} pending</b></span>}
+          <span className="flex min-w-[220px] flex-1 items-center gap-3">
+            <span className="whitespace-nowrap"><b className="font-medium text-text-2">{num(pc.processed)}</b>{pc.total ? ` / ${num(pc.total)}` : ""} inputs</span>
+            <span className="max-w-[260px] flex-1"><Bar value={pctDone} tone={pctDone >= 1 ? "good" : "accent"} /></span>
+          </span>
+        </div>
+      </section>
 
-      <div className="mb-4">
-        <Card title="Variants" subtitle="Each variant is one immutable model + prompt configuration. The value stored in the Flagsmith flag is the configuration id.">
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            {e.variants.map((v: any) => (
-              <div key={v.id} className="rounded-lg border p-3">
-                <div className="flex items-center justify-between"><span className="mono text-sm font-medium">{v.key}</span>
-                  <Badge tone={v.is_control ? "neutral" : "info"}>{v.is_control ? "control" : "challenger"} · {v.allocation}%</Badge></div>
-                <div className="mt-2 text-sm">{v.config.model} <span className="text-muted">({v.config.provider})</span></div>
-                <div className="text-xs text-muted">{v.config.prompt_name} v{v.config.prompt_version} · <span className="mono">{v.config_id}</span></div>
+      {r && <div className="mt-4"><Decision d={r.decision} /></div>}
+
+      <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        {e.variants.map((v: any) => {
+          const fv = primary?.variants?.[v.key];
+          const rate = fv && fv.n ? fv.sum / fv.n : null;
+          const winner = bestKey === v.key;
+          return (
+            <div key={v.id} className={`relative rounded-[14px] border bg-panel p-4 shadow-card transition ${winner ? "border-good/60 shadow-[0_0_0_4px_var(--good-soft)]" : "hover:border-border-strong"}`}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="mono text-[12.5px] font-semibold">{v.key}</span>
+                <Badge tone={winner ? "good" : v.is_control ? "neutral" : "info"}>{winner ? "winner" : v.is_control ? "control" : "challenger"} · {v.allocation}%</Badge>
               </div>
-            ))}
-          </div>
-        </Card>
+              <div className="mt-3 text-[15px] font-semibold tracking-tight">{v.config.model}</div>
+              <div className="truncate text-[12.5px] text-muted">{v.config.provider} · {v.config.prompt_name} v{v.config.prompt_version}</div>
+              <div className="mt-3 flex items-baseline gap-2">
+                <b className={`tabular text-[28px] font-semibold tracking-[-0.04em] ${rate == null ? "text-muted" : winner ? "text-good" : ""}`}>{pct(rate)}</b>
+                <span className="text-xs text-muted">{fv ? `success · ${num(fv.sum)} / ${num(fv.n)}` : "no results yet"}</span>
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       {e.error && <div className="mb-4"><ErrorBox error={{ message: e.error }} /></div>}
@@ -139,14 +155,57 @@ export default function ExperimentDetail() {
 function Decision({ d }: { d: any }) {
   if (!d) return null;
   const tone = REC_TONE[d.recommendation] ?? "neutral";
-  const Icon = tone === "good" ? CheckCircle2 : tone === "bad" ? XCircle : ShieldAlert;
-  const cls = { good: "border-good/40 bg-good-soft", bad: "border-bad/40 bg-bad-soft", warn: "border-warn/40 bg-warn-soft", info: "border-info/40 bg-info-soft", neutral: "bg-panel" }[tone];
+  const Icon = tone === "good" ? Trophy : tone === "bad" ? XCircle : tone === "info" ? Scale : ShieldAlert;
+  const cls = { good: "border-good/40 bg-good-soft", bad: "border-bad/40 bg-bad-soft", warn: "border-warn/40 bg-warn-soft", info: "border-info/40 bg-info-soft", neutral: "bg-panel-2" }[tone];
+  const ico = { good: "bg-good text-[#052e22]", bad: "bg-bad text-white", warn: "bg-warn text-[#2b1d00]", info: "bg-info text-white", neutral: "bg-panel-3 text-text-2" }[tone];
   return (
-    <div className={`mb-4 rounded-xl border p-4 ${cls}`}>
-      <div className="flex items-center gap-2 font-semibold"><Icon className="h-5 w-5" /> {d.label}</div>
-      {d.reasons?.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-6 text-sm">{d.reasons.map((x: string, i: number) => <li key={i}>{x}</li>)}</ul>}
-      <p className="mt-2 text-xs opacity-80">Recommendation only. ModelXpert never declares a winner on its own: promoting a configuration requires an authorized person to approve a release.</p>
+    <div className={`flex gap-4 rounded-[14px] border p-5 ${cls}`}>
+      <div className={`grid h-11 w-11 flex-none place-items-center rounded-xl ${ico}`}><Icon className="h-5 w-5" /></div>
+      <div className="min-w-0">
+        <h3 className={`text-[16px] font-semibold tracking-tight ${tone === "neutral" ? "" : `text-${tone}`}`}>{d.label}</h3>
+        {d.reasons?.length > 0 && <ul className="mt-1.5 space-y-1 text-[13px] text-text-2">{d.reasons.map((x: string, i: number) => <li key={i}>{x}</li>)}</ul>}
+        <p className="mt-2 flex items-center gap-1.5 text-[11.5px] text-muted"><Lock className="h-3 w-3" />Recommendation only — promoting a configuration requires an authorized person to approve a release.</p>
+      </div>
     </div>
+  );
+}
+
+function IntervalChart({ primary, keys, controlKey }: { primary: any; keys: string[]; controlKey: string }) {
+  useThemeVersion();
+  const rows = keys.filter((k) => k !== controlKey).map((k) => ({ k, inf: primary?.inference?.[k] })).filter((x) => x.inf);
+  if (!rows.length) return <p className="text-sm text-muted">Intervals appear once Flagsmith has enough data for every variant.</p>;
+  const lo = Math.min(-0.1, ...rows.map((r) => r.inf.ci_low)), hi = Math.max(0.1, ...rows.map((r) => r.inf.ci_high));
+  // symmetric-log scale so both small (±3%) and very large (+1000%) lifts stay readable
+  const t = (v: number) => Math.sign(v) * Math.log10(1 + Math.abs(v) * 10);
+  const W = 640, L = 120, R = 28, rowH = 46, top = 26, H = top + rows.length * rowH + 40;
+  const x = (v: number) => L + ((t(v) - t(lo)) / (t(hi) - t(lo))) * (W - L - R);
+  const ticks = [lo, lo / 2, 0, hi / 2, hi].filter((v, i, a) => a.findIndex((u) => Math.abs(u - v) < 1e-9) === i);
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto block h-auto w-full max-w-[760px]" role="img" aria-label="Lift versus control with 95% credible intervals">
+      {ticks.map((v) => (
+        <g key={v}>
+          <line x1={x(v)} x2={x(v)} y1={top - 6} y2={H - 30} stroke={v === 0 ? "var(--border-strong)" : "var(--grid)"} strokeWidth={v === 0 ? 1.5 : 1} strokeDasharray={v === 0 ? undefined : "3 4"} />
+          <text x={x(v)} y={H - 12} textAnchor="middle" fontSize="10.5" fill="var(--muted)" fontFamily="var(--font-mono)">{v === 0 ? "0" : `${v > 0 ? "+" : ""}${Math.round(v * 100).toLocaleString()}%`}</text>
+        </g>
+      ))}
+      <text x={x(0)} y={12} textAnchor="middle" fontSize="10.5" fill="var(--muted)">no effect</text>
+      {rows.map((r, i) => {
+        const cy = top + 14 + i * rowH;
+        const win = r.inf.chance_to_win >= 0.95, lose = r.inf.chance_to_win <= 0.05;
+        const color = win ? "var(--good)" : lose ? "var(--bad)" : "var(--accent)";
+        return (
+          <g key={r.k}>
+            <text x={L - 14} y={cy + 4} textAnchor="end" fontSize="12.5" fill="var(--text)" fontFamily="var(--font-mono)">{r.k}</text>
+            <rect x={x(r.inf.ci_low)} y={cy - 9} width={Math.max(2, x(r.inf.ci_high) - x(r.inf.ci_low))} height="18" rx="9" fill={color} fillOpacity="0.16" />
+            <line x1={x(r.inf.ci_low)} x2={x(r.inf.ci_high)} y1={cy} y2={cy} stroke={color} strokeWidth="2.5" strokeLinecap="round" />
+            <circle cx={x(r.inf.lift)} cy={cy} r="7" fill={color} stroke="var(--panel)" strokeWidth="3" />
+            <text x={x(r.inf.lift)} y={cy - 15} textAnchor="middle" fontSize="11.5" fontWeight="600" fill={color}>
+              {signedPct(r.inf.lift)} · {pct(r.inf.chance_to_win)}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
   );
 }
 
@@ -156,7 +215,9 @@ function Results({ r, e, controlKey }: { r: any; e: any; controlKey: string }) {
   const keys: string[] = e.variants.map((v: any) => v.key);
   return (
     <div className="space-y-4">
-      <Decision d={r.decision} />
+      <Card title="Lift vs control · 95% credible intervals" subtitle="Computed by Flagsmith Experimentation. Each band is the plausible range of the lift; a band that crosses 0 is not yet evidence of a difference.">
+        <IntervalChart primary={primary} keys={keys} controlKey={controlKey} />
+      </Card>
       <div className="grid gap-4 md:grid-cols-4">
         <Stat label="Exposed identities (Flagsmith)" value={num(Object.values(fs.exposed_identities ?? {}).reduce((a: number, b: any) => a + b, 0) as number)} hint={fs.as_of ? `as of ${ago(fs.as_of)}` : "not refreshed yet"} />
         <Stat label="Sample-ratio check" value={fs.srm_p_value == null ? "n/a" : fs.srm_p_value < 0.001 ? "Mismatch" : "OK"}
