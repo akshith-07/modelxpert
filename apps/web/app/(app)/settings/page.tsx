@@ -1,13 +1,13 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, ExternalLink, PlugZap, XCircle } from "lucide-react";
+import { Boxes, CheckCircle2, Cpu, Database, ExternalLink, Flag as FlagIcon, KeyRound, PlugZap, Server, Users, XCircle, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { FormEvent, ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ProjectForm } from "@/components/overview/project-form";
 import { can, useProject } from "@/components/project-context";
-import { Badge, Button, Card, Empty, ErrorBox, Field, Input, LinkButton, PageHeader, Spinner } from "@/components/ui";
+import { Badge, Button, Callout, Card, Empty, ErrorBox, Field, IconTile, Input, LinkButton, PageHeader, SectionLabel, Spinner, Tile } from "@/components/ui";
 import { api, patch } from "@/lib/api";
 import { ago, num } from "@/lib/format";
 
@@ -43,7 +43,7 @@ export default function Settings() {
       <Card title={project ? `Current project: ${project.name}` : "Current project"}
         subtitle={project ? (canEditProject ? "Changes apply to new requests and experiments. Published prompts and configurations are not affected."
           : "You can view these settings. Engineers and admins can change them.") : undefined}
-        actions={<Link href="/projects" className="text-xs text-accent hover:underline">All projects</Link>}>
+        actions={<Link href="/projects" className="text-xs font-medium text-accent hover:underline">All projects</Link>}>
         {!me ? <Spinner /> : !project ? (
           <Empty title="No project selected" action={<LinkButton href="/projects">Go to projects</LinkButton>}>Create or select a project to edit its settings.</Empty>
         ) : (
@@ -93,18 +93,18 @@ function WorkspaceCard({ isAdmin }: { isAdmin: boolean }) {
                 <Button type="submit" loading={save.isPending} disabled={name.trim() === ws.data.name}>Save name</Button>
               </div>
             )}
-            <dl className="grid grid-cols-2 gap-3 text-xs">
+            <dl className="grid grid-cols-2 gap-3 border-t pt-3 text-xs">
               <Info k="Workspace id" v={<span className="mono">{ws.data.id}</span>} />
               <Info k="Your role" v={<Badge tone="accent">{ws.data.your_role}</Badge>} />
               <Info k="Created" v={ago(ws.data.created_at)} />
             </dl>
           </form>
-          <div className="grid grid-cols-2 gap-2 self-start sm:grid-cols-3">
-            <Count label="Members" value={ws.data.members} href="/team" />
-            <Count label="Projects" value={ws.data.projects} href="/projects" />
-            <Count label="Providers" value={ws.data.providers} href="/providers" />
-            <Count label="Models" value={ws.data.models} href="/providers" />
-            <Count label="Active API keys" value={ws.data.active_api_keys} href="/api-keys" />
+          <div className="grid grid-cols-2 gap-2.5 self-start sm:grid-cols-3">
+            <Count label="Members" value={ws.data.members} href="/team" icon={Users} />
+            <Count label="Projects" value={ws.data.projects} href="/projects" icon={Boxes} />
+            <Count label="Providers" value={ws.data.providers} href="/providers" icon={PlugZap} />
+            <Count label="Models" value={ws.data.models} href="/providers" icon={Cpu} />
+            <Count label="Active API keys" value={ws.data.active_api_keys} href="/api-keys" icon={KeyRound} />
           </div>
         </div>
       )}
@@ -112,12 +112,15 @@ function WorkspaceCard({ isAdmin }: { isAdmin: boolean }) {
   );
 }
 
-function Count({ label, value, href }: { label: string; value: number; href: string }) {
+function Count({ label, value, href, icon }: { label: string; value: number; href: string; icon: LucideIcon }) {
   return (
-    <Link href={href} className="rounded-lg border px-3 py-2 hover:bg-panel-2">
-      <div className="text-lg font-semibold tabular-nums">{num(value)}</div>
-      <div className="text-[11px] text-muted">{label}</div>
-    </Link>
+    <Tile href={href} className="p-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-[12px] text-muted">{label}</div>
+        <IconTile icon={icon} size="sm" tone="neutral" />
+      </div>
+      <div className="tabular mt-1 text-[22px] font-semibold leading-tight tracking-[-0.03em]">{num(value)}</div>
+    </Tile>
   );
 }
 
@@ -146,43 +149,43 @@ function EnvironmentCard({ uiEnvironment }: { uiEnvironment: string }) {
       {env.isLoading ? <Spinner /> : env.error ? <ErrorBox error={env.error} /> : e && (
         <div className="space-y-4">
           {fsCheck.data && (fsCheck.data.connected
-            ? <div className="flex items-center gap-2 rounded-lg bg-good-soft px-3 py-2 text-sm text-good"><CheckCircle2 className="h-4 w-4" />
-                Connected to Flagsmith{fsCheck.data.experiments !== undefined ? ` · ${fsCheck.data.experiments} experiments visible` : ""}</div>
-            : <div className="flex items-center gap-2 rounded-lg bg-bad-soft px-3 py-2 text-sm text-bad"><XCircle className="h-4 w-4" />
-                Flagsmith is not reachable: {fsCheck.data.error ?? "unknown error"}</div>)}
+            ? <Callout tone="good" icon={CheckCircle2}>
+                Connected to Flagsmith{fsCheck.data.experiments !== undefined ? ` · ${fsCheck.data.experiments} experiments visible` : ""}</Callout>
+            : <Callout tone="bad" icon={XCircle}>
+                Flagsmith is not reachable: {fsCheck.data.error ?? "unknown error"}</Callout>)}
           {fsCheck.error && <ErrorBox error={fsCheck.error} />}
           <div className="grid gap-4 lg:grid-cols-3">
-            <Section title="Application">
-              <Info k="API" v={`${e.api.name} ${e.api.version}`} />
+            <Section title="Application" icon={Server}>
+              <Info k="API" v={<>{e.api.name} <span className="mono">{e.api.version}</span></>} />
               <Info k="Python" v={`${e.api.python} on ${e.api.platform}`} />
               <Info k="Web origin" v={<span className="mono">{e.web_origin}</span>} />
               <Info k="Flagsmith environment in the UI" v={<span className="capitalize">{uiEnvironment}</span>} />
-              <Info k="Server time (UTC)" v={new Date(e.api.server_time).toISOString().replace("T", " ").slice(0, 19)} />
+              <Info k="Server time (UTC)" v={<span className="mono">{new Date(e.api.server_time).toISOString().replace("T", " ").slice(0, 19)}</span>} />
             </Section>
-            <Section title="Infrastructure">
+            <Section title="Infrastructure" icon={Database}>
               <Info k={`Database (${e.database.dialect})`} v={<span className="mono">{e.database.url ?? "—"}</span>} />
               <Info k="Job queue" v={<span className="mono">{e.queue.url ?? "—"}</span>} />
               <Info k="Provider key encryption" v={<Flag ok={e.security.encryption_key_configured} warn no="missing: provider keys cannot be saved" />} />
               <Info k="Session signing key" v={e.security.default_secret_key ? <Badge tone="warn">development default</Badge> : <Badge tone="good">custom</Badge>} />
               <Info k="Session lifetime" v={`${e.security.session_ttl_hours} hours`} />
             </Section>
-            <Section title="Flagsmith">
+            <Section title="Flagsmith" icon={FlagIcon}>
               <Info k="Deployment" v={<Badge tone="info">{e.flagsmith.self_hosted ? "self-hosted" : "Flagsmith Cloud"}</Badge>} />
               <Info k="API" v={<span className="mono">{e.flagsmith.api_url}</span>} />
               <Info k="Events API" v={<span className="mono">{e.flagsmith.events_api_url}</span>} />
               <Info k="Dashboard" v={<a className="inline-flex items-center gap-1 text-accent hover:underline" href={e.flagsmith.dashboard_url} target="_blank" rel="noreferrer">
                 {e.flagsmith.dashboard_url} <ExternalLink className="h-3 w-3" /></a>} />
-              <Info k="Organisation / project" v={`${e.flagsmith.organisation_id ?? "—"} / ${e.flagsmith.project_id ?? "—"}`} />
+              <Info k="Organisation / project" v={<span className="mono">{e.flagsmith.organisation_id ?? "—"} / {e.flagsmith.project_id ?? "—"}</span>} />
               <Info k="Environment key" v={<Flag ok={e.flagsmith.environment_key_configured} warn />} />
               <Info k="Server-side key" v={<Flag ok={e.flagsmith.server_key_configured} warn />} />
               <Info k="Management API key" v={<Flag ok={e.flagsmith.management_key_configured} warn />} />
             </Section>
           </div>
           <div>
-            <div className="mb-1.5 text-xs font-medium text-muted">Default provider keys from the environment (used when seeding providers)</div>
+            <SectionLabel>Default provider keys from the environment (used when seeding providers)</SectionLabel>
             <div className="flex flex-wrap gap-2">
               {Object.entries(e.provider_keys).map(([k, v]) => (
-                <Badge key={k} tone={v ? "good" : "neutral"}><span className="capitalize">{k}</span>: {v ? "set" : "not set"}</Badge>
+                <Badge key={k} tone={v ? "good" : "neutral"} dot><span className="capitalize">{k}</span>: {v ? "set" : "not set"}</Badge>
               ))}
             </div>
           </div>
@@ -192,11 +195,14 @@ function EnvironmentCard({ uiEnvironment }: { uiEnvironment: string }) {
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, icon, children }: { title: string; icon: LucideIcon; children: ReactNode }) {
   return (
-    <div className="rounded-lg border p-3">
-      <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">{title}</div>
-      <dl className="space-y-2 text-xs">{children}</dl>
-    </div>
+    <Tile>
+      <div className="mb-3 flex items-center gap-2.5">
+        <IconTile icon={icon} size="sm" />
+        <SectionLabel className="mb-0">{title}</SectionLabel>
+      </div>
+      <dl className="space-y-2.5 text-xs">{children}</dl>
+    </Tile>
   );
 }

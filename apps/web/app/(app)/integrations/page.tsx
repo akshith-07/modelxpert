@@ -1,13 +1,13 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, CheckCircle2, ExternalLink, Flag, Fingerprint, FlaskConical, Radio, Rocket, Send, XCircle } from "lucide-react";
+import { BarChart3, CheckCircle2, Database, ExternalLink, Flag, Fingerprint, FlaskConical, Radio, Rocket, Send, XCircle } from "lucide-react";
 import Link from "next/link";
 import { ReactNode, useMemo } from "react";
 import { HealthBadge } from "@/components/providers/health-badge";
 import { FlagsmithStatus, IntegrationSummary } from "@/components/providers/integration-types";
 import { UsageResponse } from "@/components/providers/types";
-import { Badge, Card, cn, Empty, ErrorBox, LinkButton, PageHeader, Spinner, Stat, StatusBadge, Table, Td } from "@/components/ui";
+import { Badge, Bar, Callout, Card, cn, Empty, ErrorBox, IconTile, KpiCard, LinkButton, PageHeader, SectionLabel, Spinner, StatusBadge, Table, Td, Tile } from "@/components/ui";
 import { api } from "@/lib/api";
 import { ago, num } from "@/lib/format";
 
@@ -25,6 +25,14 @@ const FEATURES: { icon: typeof Flag; title: string; body: string }[] = [
   { icon: Rocket, title: "Flag-controlled releases",
     body: "Approved winners are released through flags (stable and candidate configurations, gradual percentages, kill switch), so a release can be rolled back without a code deploy. Releases always need human approval." },
 ];
+
+const innerTable = "rounded-none border-0 bg-transparent shadow-none";
+
+/** Two-letter tile label from a provider name. */
+const initials = (s: string) => {
+  const parts = s.split(/[^A-Za-z0-9]+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "?") + (parts[1]?.[0] ?? "")).toUpperCase();
+};
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -68,19 +76,19 @@ export default function IntegrationsPage() {
         description="How ModelXpert connects to Flagsmith for assignment, events and statistics, and to your model providers. Everything below is read live."
         actions={dashboard ? (
           <a href={dashboard} target="_blank" rel="noreferrer"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-sm font-medium text-white transition hover:opacity-90">
+            className="inline-flex h-9 items-center justify-center gap-2 rounded-[9px] bg-accent px-3.5 text-[13.5px] font-medium whitespace-nowrap text-white shadow-[0_6px_20px_-8px_var(--accent-ring),inset_0_1px_0_rgba(255,255,255,.18)] transition duration-150 hover:bg-accent-strong active:translate-y-px">
             Open Flagsmith <ExternalLink className="h-3.5 w-3.5" />
           </a>
         ) : undefined} />
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Flagsmith" value={fs.isLoading ? "…" : f?.connected ? "Connected" : "Unreachable"} tone={f ? (f.connected ? "good" : "bad") : undefined}
-          hint={f ? (f.self_hosted ? "Self-hosted" : "Flagsmith Cloud") : undefined} />
-        <Stat label="Flagsmith experiments" value={f?.experiments ?? "—"} hint={s ? `${s.flags.length} flags created by ModelXpert` : undefined} />
-        <Stat label="Events received by Flagsmith" value={num(eventsReceived)}
-          hint={lastEventAt ? `last ${ago(lastEventAt)}` : fs.isLoading ? undefined : warehouses.length ? "none yet" : "no warehouse connection"} />
-        <Stat label="Events waiting to send" value={s ? num(s.outbox.pending) : "—"} tone={s && s.outbox.failed ? "bad" : undefined}
-          hint={s ? `${num(s.outbox.delivered)} delivered · ${num(s.outbox.failed)} failed` : undefined} />
+      <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard label="Flagsmith" value={fs.isLoading ? "…" : f?.connected ? "Connected" : "Unreachable"} tone={f ? (f.connected ? "good" : "bad") : undefined}
+          foot={f ? (f.self_hosted ? "Self-hosted" : "Flagsmith Cloud") : undefined} />
+        <KpiCard label="Flagsmith experiments" value={f?.experiments ?? "—"} foot={s ? `${s.flags.length} flags created by ModelXpert` : undefined} />
+        <KpiCard label="Events received by Flagsmith" value={num(eventsReceived)}
+          foot={lastEventAt ? `last ${ago(lastEventAt)}` : fs.isLoading ? undefined : warehouses.length ? "none yet" : "no warehouse connection"} />
+        <KpiCard label="Events waiting to send" value={s ? num(s.outbox.pending) : "—"} tone={s && s.outbox.failed ? "bad" : undefined}
+          foot={s ? `${num(s.outbox.delivered)} delivered · ${num(s.outbox.failed)} failed` : undefined} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
@@ -96,7 +104,7 @@ export default function IntegrationsPage() {
               </Row>
               <Row label="Project">
                 {s?.flagsmith.project_name ?? <span className="text-muted">unknown</span>}
-                {f.project_id !== null && <span className="text-muted"> · id {f.project_id}</span>}
+                {f.project_id !== null && <span className="text-muted"> · id <span className="mono">{f.project_id}</span></span>}
               </Row>
               <Row label="Environment">{s?.flagsmith.environment_name ?? <span className="text-muted">unknown</span>}</Row>
               <Row label="Flags in project">{s?.flagsmith.feature_count ?? <span className="text-muted">unknown</span>}</Row>
@@ -105,11 +113,11 @@ export default function IntegrationsPage() {
               <Row label="Management API key"><YesNo ok={f.management_key_configured} /></Row>
               <Row label="Server-side environment key"><YesNo ok={f.server_key_configured} /></Row>
               {s?.flagsmith.errors?.length ? (
-                <p className="mt-2 text-xs text-warn">Some details could not be read: {s.flagsmith.errors.join(" · ")}</p>
+                <Callout tone="warn" className="mt-3">Some details could not be read: {s.flagsmith.errors.join(" · ")}</Callout>
               ) : null}
               <div className="mt-3 flex flex-wrap gap-2">
-                {dashboard && <a href={dashboard} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-accent hover:underline">Dashboard <ExternalLink className="h-3 w-3" /></a>}
-                {featuresLink && <a href={featuresLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-accent hover:underline">Flags in this environment <ExternalLink className="h-3 w-3" /></a>}
+                {dashboard && <a href={dashboard} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline">Dashboard <ExternalLink className="h-3 w-3" /></a>}
+                {featuresLink && <a href={featuresLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline">Flags in this environment <ExternalLink className="h-3 w-3" /></a>}
               </div>
             </div>
           )}
@@ -126,18 +134,21 @@ export default function IntegrationsPage() {
             ) : (
               <div className="space-y-2">
                 {warehouses.map((w) => (
-                  <div key={w.id} className="rounded-lg border px-3 py-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="text-sm font-medium">{w.name}</div>
-                      <StatusBadge status={w.status} />
+                  <Tile key={w.id} className="flex gap-3 p-3">
+                    <IconTile icon={Database} size="sm" tone="info" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-[13px] font-medium">{w.name}</div>
+                        <StatusBadge status={w.status} />
+                      </div>
+                      <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+                        <span>type <span className="mono">{w.warehouse_type}</span></span>
+                        {typeof w.config?.source === "string" && <span>source <span className="mono">{w.config.source as string}</span></span>}
+                        <span><span className="tabular">{num(w.total_events_received)}</span> events received</span>
+                        <span>last event {ago(w.last_event_received_at)}</span>
+                      </div>
                     </div>
-                    <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-                      <span>type {w.warehouse_type}</span>
-                      {typeof w.config?.source === "string" && <span>source {w.config.source as string}</span>}
-                      <span>{num(w.total_events_received)} events received</span>
-                      <span>last event {ago(w.last_event_received_at)}</span>
-                    </div>
-                  </div>
+                  </Tile>
                 ))}
               </div>
             )}
@@ -148,17 +159,19 @@ export default function IntegrationsPage() {
               s.outbox.total === 0 ? <Empty title="No events yet">Events appear once an experiment processes inputs.</Empty> : (
                 <div>
                   <div className="grid grid-cols-3 gap-2">
-                    <div className="rounded-lg bg-panel-2 px-3 py-2"><div className="text-[11px] text-muted">Delivered</div><div className="text-sm font-semibold text-good">{num(s.outbox.delivered)}</div></div>
-                    <div className="rounded-lg bg-panel-2 px-3 py-2"><div className="text-[11px] text-muted">Pending</div><div className={cn("text-sm font-semibold", s.outbox.pending && "text-warn")}>{num(s.outbox.pending)}</div></div>
-                    <div className="rounded-lg bg-panel-2 px-3 py-2"><div className="text-[11px] text-muted">Failed</div><div className={cn("text-sm font-semibold", s.outbox.failed && "text-bad")}>{num(s.outbox.failed)}</div></div>
+                    <OutboxStat label="Delivered" value={s.outbox.delivered} total={s.outbox.total} tone="good" />
+                    <OutboxStat label="Pending" value={s.outbox.pending} total={s.outbox.total} tone={s.outbox.pending ? "warn" : undefined} />
+                    <OutboxStat label="Failed" value={s.outbox.failed} total={s.outbox.total} tone={s.outbox.failed ? "bad" : undefined} />
                   </div>
-                  <div className="mt-2 space-y-0.5 text-xs text-muted">
-                    <div>Last delivery {ago(s.outbox.last_delivered_at)}{s.outbox.oldest_pending_at && <> · oldest pending event queued {ago(s.outbox.oldest_pending_at)}</>}</div>
-                    {s.outbox.last_error && (
-                      <div>Most recent delivery error ({ago(s.outbox.last_error_at)}): <span className="mono">{s.outbox.last_error}</span>
-                        {" "}<span>(retried automatically)</span></div>
-                    )}
+                  <div className="mt-3 text-xs text-muted">
+                    Last delivery {ago(s.outbox.last_delivered_at)}{s.outbox.oldest_pending_at && <> · oldest pending event queued {ago(s.outbox.oldest_pending_at)}</>}
                   </div>
+                  {s.outbox.last_error && (
+                    <Callout tone="warn" className="mt-3">
+                      Most recent delivery error ({ago(s.outbox.last_error_at)}): <span className="mono break-all">{s.outbox.last_error}</span>
+                      {" "}<span>(retried automatically)</span>
+                    </Callout>
+                  )}
                 </div>
               )
             )}
@@ -172,18 +185,23 @@ export default function IntegrationsPage() {
             Launching an experiment creates its multivariate flag, variants and metrics in Flagsmith.
           </Empty>
         ) : (
-          <Table head={["Flag", "Used by", "Project", "Flagsmith experiment", "Metrics", "Status"]}>
+          <Table className={innerTable} head={["Flag", "Used by", "Project", "Flagsmith experiment", "Metrics", "Status"]}>
             {s.flags.map((fl) => (
-              <tr key={`${fl.kind}-${fl.id}-${fl.feature_name}`} className="hover:bg-panel-2">
-                <Td><span className="mono text-xs">{fl.feature_name}</span></Td>
+              <tr key={`${fl.kind}-${fl.id}-${fl.feature_name}`}>
+                <Td>
+                  <span className="flex items-center gap-2.5">
+                    <IconTile icon={fl.kind === "experiment" ? Flag : Rocket} size="sm" tone={fl.kind === "experiment" ? "accent" : "info"} />
+                    <span className="mono text-xs">{fl.feature_name}</span>
+                  </span>
+                </Td>
                 <Td>
                   {fl.kind === "experiment"
                     ? <Link href={`/experiments/${fl.id}`} className="font-medium hover:text-accent">{fl.name}</Link>
                     : <Link href="/deployments" className="font-medium hover:text-accent">Deployment · {fl.name}</Link>}
                 </Td>
                 <Td className="text-xs text-muted">{fl.project_name ?? fl.project_id}</Td>
-                <Td className="text-xs">{fl.flagsmith_experiment_id ?? "—"}</Td>
-                <Td className="text-xs">{fl.metrics || "—"}</Td>
+                <Td className="mono text-xs">{fl.flagsmith_experiment_id ?? "—"}</Td>
+                <Td className="mono text-xs">{fl.metrics || "—"}</Td>
                 <Td><StatusBadge status={fl.status} /></Td>
               </tr>
             ))}
@@ -191,22 +209,22 @@ export default function IntegrationsPage() {
         )}
       </Card>
 
-      <section className="mt-6">
-        <h2 className="mb-1 text-sm font-semibold">What ModelXpert uses Flagsmith for</h2>
-        <p className="mb-3 text-xs text-muted">
-          Playground runs are paired side-by-side comparisons and are never sent to Flagsmith. Only experiments and releases are.
-        </p>
+      <Card className="mt-4" title="What ModelXpert uses Flagsmith for"
+        subtitle="Playground runs are paired side-by-side comparisons and are never sent to Flagsmith. Only experiments and releases are.">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {FEATURES.map(({ icon: Icon, title, body }) => (
-            <div key={title} className="rounded-xl border bg-panel p-4">
-              <div className="flex items-center gap-2 text-sm font-medium"><Icon className="h-4 w-4 text-accent" />{title}</div>
-              <p className="mt-1.5 text-xs leading-relaxed text-muted">{body}</p>
-            </div>
+          {FEATURES.map(({ icon, title, body }) => (
+            <Tile key={title} className="flex gap-3">
+              <IconTile icon={icon} />
+              <div className="min-w-0">
+                <div className="text-[13.5px] font-medium">{title}</div>
+                <p className="mt-1 text-xs leading-relaxed text-muted">{body}</p>
+              </div>
+            </Tile>
           ))}
         </div>
-      </section>
+      </Card>
 
-      <Card className="mt-6" title="Model provider connections" subtitle="Health over the last 24 hours, from recorded traces."
+      <Card className="mt-4" title="Model provider connections" subtitle="Health over the last 24 hours, from recorded traces."
         actions={<LinkButton href="/providers" variant="secondary">Manage providers</LinkButton>}>
         {summary.isLoading || usage.isLoading ? <Spinner /> : summary.error ? <ErrorBox error={summary.error} /> : s && (
           s.providers.total === 0 ? (
@@ -223,12 +241,17 @@ export default function IntegrationsPage() {
               </div>
               <ErrorBox error={usage.error} />
               {usage.data && (
-                <Table head={["Provider", "Health", "Requests (24h)", "Last connection test"]}>
+                <Table className={innerTable} head={["Provider", "Health", "Requests (24h)", "Last connection test"]}>
                   {usage.data.providers.map((p) => (
                     <tr key={p.provider_id}>
-                      <Td><div className="font-medium">{p.name}</div><div className="text-[11px] text-muted">{p.kind}</div></Td>
+                      <Td>
+                        <div className="flex items-center gap-2.5">
+                          <IconTile size="sm" tone="neutral">{initials(p.name)}</IconTile>
+                          <div className="min-w-0"><div className="font-medium">{p.name}</div><div className="mono text-[11px] text-muted">{p.kind}</div></div>
+                        </div>
+                      </Td>
                       <Td><HealthBadge health={p.health} /><div className="mt-0.5 max-w-xs text-[11px] text-muted">{p.health.reason}</div></Td>
-                      <Td className="text-xs">{p.requests ? num(p.requests) : <span className="text-muted">no data yet</span>}</Td>
+                      <Td className="mono text-xs">{p.requests ? num(p.requests) : <span className="font-sans text-muted">no data yet</span>}</Td>
                       <Td className="text-xs"><StatusBadge status={p.last_test_status ?? "untested"} />{p.last_test_at && <span className="ml-1 text-muted">{ago(p.last_test_at)}</span>}</Td>
                     </tr>
                   ))}
@@ -239,5 +262,15 @@ export default function IntegrationsPage() {
         )}
       </Card>
     </div>
+  );
+}
+
+function OutboxStat({ label, value, total, tone }: { label: string; value: number; total: number; tone?: "good" | "warn" | "bad" }) {
+  return (
+    <Tile className="p-3">
+      <SectionLabel className="mb-1">{label}</SectionLabel>
+      <div className={cn("tabular text-[20px] font-semibold leading-tight tracking-[-0.03em]", tone === "good" && "text-good", tone === "warn" && "text-warn", tone === "bad" && "text-bad")}>{num(value)}</div>
+      <div className="mt-2"><Bar value={total ? value / total : null} tone={tone ?? "neutral"} /></div>
+    </Tile>
   );
 }

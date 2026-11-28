@@ -7,7 +7,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ProjectForm, taskTypeLabel } from "@/components/overview/project-form";
 import { can, Project, useProject } from "@/components/project-context";
-import { Badge, Button, Empty, ErrorBox, Modal, PageHeader, Spinner, Table, Td } from "@/components/ui";
+import { Badge, Button, Callout, Empty, ErrorBox, IconTile, Modal, PageHeader, Spinner, Table, Td } from "@/components/ui";
 import { api } from "@/lib/api";
 import { ago, num } from "@/lib/format";
 
@@ -48,17 +48,22 @@ export default function Projects() {
           {projects.map((p) => {
             const isCurrent = current?.id === p.id;
             return (
-              <tr key={p.id} className={isCurrent ? "bg-accent-soft/40" : "hover:bg-panel-2"}>
+              <tr key={p.id} className={isCurrent ? "bg-accent-soft/40" : undefined}>
                 <Td>
-                  <div className="flex items-center gap-2 font-medium"><Boxes className="h-4 w-4 shrink-0 text-muted" />{p.name}
-                    {isCurrent && <Badge tone="accent">current</Badge>}</div>
-                  {p.description && <div className="mt-0.5 line-clamp-1 max-w-md text-xs text-muted">{p.description}</div>}
-                  <div className="mono mt-0.5 text-[11px] text-muted">{p.slug}</div>
+                  <div className="flex items-start gap-3">
+                    <IconTile icon={Boxes} size="sm" tone={isCurrent ? "accent" : "neutral"} />
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 font-medium">{p.name}
+                        {isCurrent && <Badge tone="accent" dot>current</Badge>}</div>
+                      {p.description && <div className="mt-0.5 line-clamp-1 max-w-md text-xs text-muted">{p.description}</div>}
+                      <div className="mono mt-0.5 text-[11px] text-muted">{p.slug}</div>
+                    </div>
+                  </div>
                 </Td>
                 <Td><Badge tone="info">{taskTypeLabel(p.task_type)}</Badge></Td>
-                <Td className="tabular-nums">{num(p.experiments)}</Td>
-                <Td className="tabular-nums">{num(p.requests)}</Td>
-                <Td className="whitespace-nowrap tabular-nums">{p.budget_usd != null ? `$${p.budget_usd.toLocaleString()}` : <span className="text-muted">none</span>}</Td>
+                <Td className="mono">{num(p.experiments)}</Td>
+                <Td className="mono">{num(p.requests)}</Td>
+                <Td className="mono whitespace-nowrap">{p.budget_usd != null ? `$${p.budget_usd.toLocaleString()}` : <span className="font-sans text-muted">none</span>}</Td>
                 <Td className="whitespace-nowrap">{p.data_retention_days != null ? `${p.data_retention_days} days` : <span className="text-muted">not set</span>}</Td>
                 <Td>{p.store_payloads ? <Badge tone="neutral">stored</Badge> : <Badge tone="warn">metrics only</Badge>}</Td>
                 <Td className="whitespace-nowrap text-xs text-muted">{ago((p as Project & { created_at?: string }).created_at)}</Td>
@@ -78,8 +83,8 @@ export default function Projects() {
         </Table>
       )}
       {projects.length > 0 && (
-        <p className="mt-3 text-xs text-muted">The current project is used by Build, Experiment and Operate pages. Change project-level settings for it on the{" "}
-          <Link href="/settings" className="text-accent hover:underline">Settings</Link> page as well.</p>
+        <Callout tone="info" className="mt-4">The current project is used by Build, Experiment and Operate pages. Change project-level settings for it on the{" "}
+          <Link href="/settings" className="font-medium">Settings</Link> page as well.</Callout>
       )}
 
       <Modal wide open={editing !== null} onClose={() => setEditing(null)}

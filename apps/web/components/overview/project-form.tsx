@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, CheckCircle2, Wand2 } from "lucide-react";
 import { FormEvent, useMemo, useState } from "react";
 import type { Project } from "@/components/project-context";
-import { Button, cn, ErrorBox, Field, Input, Select, Textarea } from "@/components/ui";
+import { Button, cn, ErrorBox, Field, Input, Select, Textarea, Tile } from "@/components/ui";
 import { api, patch, post } from "@/lib/api";
 
 export const TASK_TYPES = [
@@ -208,14 +208,16 @@ export function ProjectForm({ project, onSaved, onCancel, readOnly, submitLabel 
             onChange={(v) => set("default_suite_id", v)} options={suiteOptions} />
         </Field>
       </div>
-      <label className="flex items-start gap-2 rounded-lg border p-3 text-sm">
-        <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--accent)]" checked={f.store_payloads} disabled={readOnly}
-          onChange={(e) => set("store_payloads", e.target.checked)} />
-        <span>
-          <span className="font-medium">Store request payloads</span>
-          <span className="block text-xs text-muted">Keep inputs, rendered prompts and raw outputs on gateway traces. Turn off for sensitive production data: metrics and evaluations are still recorded. Experiment and playground traces always keep their payloads.</span>
-        </span>
-      </label>
+      <Tile active={f.store_payloads && !readOnly} className="p-0">
+        <label className={cn("flex items-start gap-3 p-3.5 text-sm", !readOnly && "cursor-pointer")}>
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--accent)]" checked={f.store_payloads} disabled={readOnly}
+            onChange={(e) => set("store_payloads", e.target.checked)} />
+          <span>
+            <span className="font-medium">Store request payloads</span>
+            <span className="mt-0.5 block text-xs text-muted">Keep inputs, rendered prompts and raw outputs on gateway traces. Turn off for sensitive production data: metrics and evaluations are still recorded. Experiment and playground traces always keep their payloads.</span>
+          </span>
+        </label>
+      </Tile>
       <div className="grid gap-4 lg:grid-cols-2">
         <SchemaEditor label="Input JSON Schema" hint="Optional. Describes the structured input this project receives."
           state={f.input} disabled={readOnly} onChange={(s) => { setF((x) => ({ ...x, input: s })); setErrors((e) => ({ ...e, input: "" })); }} />
@@ -224,7 +226,7 @@ export function ProjectForm({ project, onSaved, onCancel, readOnly, submitLabel 
       </div>
       <ErrorBox error={serverError} />
       {!readOnly && (
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-2 border-t pt-4">
           {onCancel && <Button variant="secondary" onClick={onCancel}>Cancel</Button>}
           <Button type="submit" loading={saving} disabled={!!project && !dirty}>{submitLabel ?? (project ? "Save changes" : "Create project")}</Button>
         </div>

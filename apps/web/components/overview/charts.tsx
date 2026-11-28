@@ -20,14 +20,14 @@ function Tip({ active, payload, rows }: TipProps & { rows: (p: DayPoint) => [str
   const p = payload?.[0]?.payload as DayPoint | undefined;
   if (!active || !p) return null;
   return (
-    <div className="rounded-lg border bg-panel px-3 py-2 text-xs shadow-lg">
+    <div className="min-w-40 rounded-[10px] bg-bg-elev px-3 py-2 text-xs shadow-pop">
       <div className="mb-1 font-medium">{dayLabel(p.date)} (UTC)</div>
       {rows(p).map(([k, v, color]) => (
         <div key={k} className="flex items-center justify-between gap-4">
           <span className="flex items-center gap-1.5 text-muted">
             {color && <span className="h-2 w-2 rounded-full" style={{ background: color }} />}{k}
           </span>
-          <span className="tabular-nums">{v}</span>
+          <span className="tabular mono text-text">{v}</span>
         </div>
       ))}
     </div>
@@ -65,7 +65,7 @@ export function RequestsChart({ data }: { data: DayPoint[] }) {
               <stop offset="100%" stopColor={SUCCESS_COLOR} stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid vertical={false} stroke="var(--border)" />
+          <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 4" />
           <XAxis dataKey="date" tickFormatter={dayLabel} {...axis} minTickGap={16} />
           <YAxis allowDecimals={false} {...axis} width={44} />
           <Tooltip cursor={{ stroke: "var(--muted)", strokeDasharray: "3 3" }}
@@ -93,7 +93,7 @@ export function ErrorChart({ data }: { data: DayPoint[] }) {
     <div className="h-48 w-full" role="img" aria-label="Errored requests per day">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
-          <CartesianGrid vertical={false} stroke="var(--border)" />
+          <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 4" />
           <XAxis dataKey="date" tickFormatter={dayLabel} {...axis} minTickGap={16} />
           <YAxis allowDecimals={false} {...axis} width={44} />
           <Tooltip cursor={{ fill: "var(--panel-2)" }}
