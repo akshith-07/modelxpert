@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { DayPoint, ErrorChart, Legend, REQUESTS_COLOR, RequestsChart, SUCCESS_COLOR } from "@/components/overview/charts";
 import { deltaTone, KpiDelta } from "@/components/overview/delta";
 import { useProject } from "@/components/project-context";
+import { WorkflowStrip } from "@/components/overview/workflow-strip";
 import { TraceDrawer } from "@/components/trace-drawer";
 import {
   Badge, Bar, Callout, Card, cn, Empty, ErrorBox, IconTile, KpiCard, LinkButton, PageHeader, SectionLabel, Segmented, Spinner,
@@ -155,6 +156,7 @@ export default function Overview() {
     <div className="space-y-4">
       {header}
       {q.error && <ErrorBox error={q.error} />}
+      {project && <WorkflowStrip project={project} />}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard label="Requests" value={num(k.requests)}
