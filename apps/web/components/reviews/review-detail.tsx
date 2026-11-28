@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { TraceDrawer } from "@/components/trace-drawer";
-import { Badge, Button, Card, Code, Field, Select, StatusBadge, Textarea, cn } from "@/components/ui";
+import { Badge, Button, Callout, Card, Code, Field, Segmented, Select, StatusBadge, Textarea, cn } from "@/components/ui";
 import { post } from "@/lib/api";
 import { ago, ms, usd } from "@/lib/format";
 import { inputText, Review, sameValue, show, Taxonomy } from "./types";
@@ -70,7 +70,7 @@ export function ReviewDetail({ review, taxonomy, drafts, canDecide, onDecided }:
     : jsonError ? "Fix the JSON in the corrected output" : !draftText.trim() ? "Corrected output is empty" : null;
   const alreadyAdded = review.history.some((h) => h.action === "added_to_dataset" && h.sample_id);
 
-  if (!t) return <Card><p className="text-sm text-muted">The trace for this review no longer exists.</p></Card>;
+  if (!t) return <Callout tone="warn" title="Trace not found">The trace for this review no longer exists.</Callout>;
 
   return (
     <div className="space-y-4">
@@ -80,24 +80,22 @@ export function ReviewDetail({ review, taxonomy, drafts, canDecide, onDecided }:
         actions={review.blind
           ? <Badge tone="accent"><EyeOff className="h-3 w-3" /> Blind review</Badge>
           : <Button size="sm" variant="secondary" onClick={() => setTraceOpen(true)}>Open full trace</Button>}>
-        <div className="flex flex-wrap gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="text-muted">Automatic evaluation:</span> <StatusBadge status={t.status} />
           {t.quality_score != null && <Badge>quality {t.quality_score.toFixed(3)}</Badge>}
           <Badge>{t.source}</Badge>
-          {Object.entries(t.sample_meta ?? {}).slice(0, 6).map(([k, v]) => <Badge key={k}>{k}: {String(v)}</Badge>)}
+          {Object.entries(t.sample_meta ?? {}).slice(0, 6).map(([k, v]) => <Badge key={k}><span className="mono">{k}</span>: {String(v)}</Badge>)}
         </div>
-        {!review.blind && (
-          <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg border border-dashed p-3 text-xs sm:grid-cols-4">
-            <Info k="Configuration" v={t.config?.name ?? "—"} />
-            <Info k="Model" v={t.config ? `${t.config.model} (${t.config.provider})` : "—"} />
-            <Info k="Prompt" v={t.config ? `${t.config.prompt_name} v${t.config.prompt_version}` : "—"} />
-            <Info k="Variant" v={t.variant_key ?? "—"} />
-            <Info k="Experiment" v={t.experiment_name ?? "—"} />
-            <Info k="Latency" v={ms(t.latency_ms)} />
-            <Info k="Cost" v={usd(t.cost_usd, 6)} />
-            <Info k="Tokens in/out" v={`${t.input_tokens ?? "—"} / ${t.output_tokens ?? "—"}`} />
-          </div>
-        )}
+        <div className="mt-3 grid grid-cols-2 gap-3 rounded-[12px] border border-dashed bg-panel-2/50 p-3.5 sm:grid-cols-4">
+          <Info k="Configuration" v={t.config?.name ?? "—"} hidden={review.blind} />
+          <Info k="Model" v={t.config ? `${t.config.model} (${t.config.provider})` : "—"} hidden={review.blind} />
+          <Info k="Prompt" v={t.config ? `${t.config.prompt_name} v${t.config.prompt_version}` : "—"} hidden={review.blind} />
+          <Info k="Variant" v={t.variant_key ?? "—"} mono hidden={review.blind} />
+          <Info k="Experiment" v={t.experiment_name ?? "—"} hidden={review.blind} />
+          <Info k="Latency" v={ms(t.latency_ms)} mono hidden={review.blind} />
+          <Info k="Cost" v={usd(t.cost_usd, 6)} mono hidden={review.blind} warn={t.cost_usd == null} />
+          <Info k="Tokens in/out" v={`${t.input_tokens ?? "—"} / ${t.output_tokens ?? "—"}`} mono hidden={review.blind} />
+        </div>
       </Card>
 
       <Card title="Input">
@@ -106,7 +104,8 @@ export function ReviewDetail({ review, taxonomy, drafts, canDecide, onDecided }:
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Model output"
-          actions={<button className="text-xs text-muted hover:text-text" onClick={() => setShowRaw((v) => !v)}>{showRaw ? "Show parsed" : "Show raw"}</button>}>
+          actions={<Segmented size="sm" label="Output view" value={showRaw ? "raw" : "parsed"} onChange={(v) => setShowRaw(v === "raw")}
+            options={[{ value: "parsed", label: "Parsed" }, { value: "raw", label: "Raw" }]} />}>
           {t.error && <Code className="mb-2 text-bad">{t.error}</Code>}
           <Code className="max-h-72 overflow-y-auto">{showRaw ? (t.raw_output ?? "—") : show(t.parsed_output)}</Code>
         </Card>
@@ -120,9 +119,9 @@ export function ReviewDetail({ review, taxonomy, drafts, canDecide, onDecided }:
         {!(t.eval_results ?? []).length ? <p className="text-sm text-muted">No evaluator results were recorded for this trace.</p> : (
           <div className="space-y-2">
             {(t.eval_results ?? []).map((r) => (
-              <details key={r.evaluator_id} className="rounded-lg border p-2">
+              <details key={r.evaluator_id} className="rounded-[12px] border bg-panel-2 p-3 transition hover:border-border-strong">
                 <summary className="flex cursor-pointer flex-wrap items-center gap-2 text-sm">
-                  <StatusBadge status={r.status} /><span className="font-medium">{r.evaluator_id}</span>
+                  <StatusBadge status={r.status} /><span className="mono text-[12.5px] font-medium">{r.evaluator_id}</span>
                   <span className="text-xs text-muted">{r.type}</span>{r.score != null && <Badge>score {r.score}</Badge>}
                 </summary>
                 <Code className="mt-2">{JSON.stringify(r.details, null, 2)}</Code>
@@ -138,17 +137,15 @@ export function ReviewDetail({ review, taxonomy, drafts, canDecide, onDecided }:
           <div className="space-y-4">
             <div>
               <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={correct} onChange={(e) => setCorrect(e.target.checked)} />
+                <input type="checkbox" className="accent-accent" checked={correct} onChange={(e) => setCorrect(e.target.checked)} />
                 Provide a corrected output
               </label>
               {correct && (
                 <div className="mt-2 space-y-2">
                   <div className="flex items-center gap-2 text-xs">
                     <span className="text-muted">Format</span>
-                    {(["text", "json"] as const).map((m) => (
-                      <button key={m} onClick={() => setMode(m)}
-                        className={cn("rounded-md border px-2 py-0.5", mode === m ? "border-accent bg-accent-soft text-accent" : "hover:bg-panel-2")}>{m.toUpperCase()}</button>
-                    ))}
+                    <Segmented size="sm" label="Corrected output format" value={mode} onChange={setMode}
+                      options={[{ value: "text", label: "TEXT" }, { value: "json", label: "JSON" }]} />
                   </div>
                   <Textarea value={draftText} onChange={(e) => setDraftText(e.target.value)} rows={6} aria-label="Corrected output" />
                   {jsonError && <p className="text-xs text-bad">Invalid JSON: {jsonError}</p>}
@@ -161,18 +158,14 @@ export function ReviewDetail({ review, taxonomy, drafts, canDecide, onDecided }:
                   options={(taxonomy?.failure_reasons ?? []).map((r) => ({ value: r.key, label: r.label }))} />
               </Field>
               <Field label="Score (0 = unusable, 1 = perfect)">
-                <div className="flex flex-wrap gap-1">
-                  {SCORES.map((s) => (
-                    <button key={String(s.value)} onClick={() => setScore(s.value)}
-                      className={cn("h-9 rounded-lg border px-2.5 text-xs", score === s.value ? "border-accent bg-accent-soft text-accent" : "hover:bg-panel-2")}>{s.label}</button>
-                  ))}
-                </div>
+                <Segmented label="Score" value={String(score)} onChange={(v) => setScore(SCORES.find((s) => String(s.value) === v)?.value ?? null)}
+                  options={SCORES.map((s) => ({ value: String(s.value), label: s.label }))} />
               </Field>
             </div>
             <Field label="Note (optional)">
               <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} className="min-h-0 font-sans" maxLength={2000} />
             </Field>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 border-t pt-4">
               <Button onClick={() => decide.mutate("approve")} loading={decide.isPending && decide.variables === "approve"}
                 disabled={!!approveBlocked || !!corrBlocked} title={approveBlocked ?? corrBlocked ?? undefined}><Check className="h-4 w-4" /> Approve</Button>
               <Button variant="danger" onClick={() => decide.mutate("reject")} loading={decide.isPending && decide.variables === "reject"}
@@ -182,7 +175,7 @@ export function ReviewDetail({ review, taxonomy, drafts, canDecide, onDecided }:
           </div>
         </Card>
       ) : (
-        <Card><p className="text-sm text-muted">You need the reviewer role or higher to record decisions.</p></Card>
+        <Callout tone="info">You need the reviewer role or higher to record decisions.</Callout>
       )}
 
       {canDecide && (
@@ -213,7 +206,7 @@ export function ReviewDetail({ review, taxonomy, drafts, canDecide, onDecided }:
         {!review.history.length ? <p className="text-sm text-muted">No activity recorded yet.</p> : (
           <ol className="space-y-2 text-sm">
             {[...review.history].reverse().map((h, i) => (
-              <li key={i} className="flex flex-wrap items-baseline gap-x-2 border-l-2 pl-3">
+              <li key={i} className="flex flex-wrap items-baseline gap-x-2 gap-y-1 border-l-2 pl-3">
                 <span className="font-medium">{h.action === "decide" ? `Marked ${h.decision}` : h.action === "added_to_dataset" ? `Added to ${h.dataset}` : h.action === "queued" ? "Queued" : h.action}</span>
                 <span className="text-xs text-muted">{h.by_name ?? "system"} · {ago(h.at)}</span>
                 {h.failure_reason && <Badge tone="bad">{h.failure_reason}</Badge>}
@@ -231,6 +224,12 @@ export function ReviewDetail({ review, taxonomy, drafts, canDecide, onDecided }:
   );
 }
 
-function Info({ k, v }: { k: string; v: string }) {
-  return <div><div className="text-muted">{k}</div><div className="break-words">{v}</div></div>;
+function Info({ k, v, mono, hidden, warn }: { k: string; v: string; mono?: boolean; hidden?: boolean; warn?: boolean }) {
+  return (
+    <div className="min-w-0">
+      <small className="block text-[11.5px] text-muted">{k}</small>
+      {hidden ? <span className="text-xs italic text-muted">hidden in blind review</span>
+        : <b className={cn("block text-[13px] font-medium break-words", mono && "mono text-[12.5px]", warn && "text-warn")}>{v}</b>}
+    </div>
+  );
 }

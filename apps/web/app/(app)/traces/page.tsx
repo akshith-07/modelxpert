@@ -1,12 +1,12 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, ClipboardList, RefreshCw, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ClipboardList, EyeOff, RefreshCw, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { can, useProject } from "@/components/project-context";
 import { TraceDrawer } from "@/components/trace-drawer";
-import { Badge, Button, Empty, ErrorBox, PageHeader, Select, Spinner, Stat, StatusBadge, Table, Td } from "@/components/ui";
+import { Badge, Button, Callout, Chips, Empty, ErrorBox, KpiCard, PageHeader, Select, Spinner, StatusBadge, Table, Td } from "@/components/ui";
 import { api, post } from "@/lib/api";
 import { ago, ms, num, usd } from "@/lib/format";
 
@@ -21,6 +21,8 @@ type TraceRow = {
   config_id: string | null; config_name: string | null; identity: string | null; latency_ms: number | null;
   input_tokens: number | null; output_tokens: number | null; cost_usd: number | null; events_status: string;
   quality_score: number | null; error: string | null; created_at: string;
+  /** Set by the API for roles that review blind: identifying fields arrive as null (hidden, not zero). */
+  blind?: boolean;
 };
 
 const FILTER_KEYS = ["status", "source", "experiment_id", "config_id", "variant"] as const;
@@ -60,7 +62,7 @@ export default function TracesPage() {
 
   const list = useQuery({
     queryKey: ["traces", project?.id, params], enabled: !!project,
-    queryFn: () => api<{ total: number; items: TraceRow[] }>(`/projects/${project!.id}/traces?${params}`),
+    queryFn: () => api<{ total: number; blind?: boolean; items: TraceRow[] }>(`/projects/${project!.id}/traces?${params}`),
     refetchInterval: live ? 5000 : false,
     placeholderData: (prev) => prev,
   });
@@ -93,41 +95,56 @@ export default function TracesPage() {
         </>} />
 
       {f && f.total > 0 && (
-        <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-5">
-          <Stat label="All traces" value={num(f.total)} hint="whole project" />
-          <Stat label="Passed" value={num(statusCount("passed"))} tone={statusCount("passed") ? "good" : undefined} />
-          <Stat label="Failed" value={num(statusCount("failed"))} tone={statusCount("failed") ? "bad" : undefined} />
-          <Stat label="Errors" value={num(statusCount("error"))} tone={statusCount("error") ? "bad" : undefined} />
-          <Stat label="Unknown" value={num(statusCount("unknown"))} hint="never counted as pass or fail" tone={statusCount("unknown") ? "warn" : undefined} />
+        <div className="mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <KpiCard label="All traces" value={num(f.total)} foot="whole project" />
+          <KpiCard label="Passed" value={num(statusCount("passed"))} tone={statusCount("passed") ? "good" : undefined} />
+          <KpiCard label="Failed" value={num(statusCount("failed"))} tone={statusCount("failed") ? "bad" : undefined} />
+          <KpiCard label="Errors" value={num(statusCount("error"))} tone={statusCount("error") ? "bad" : undefined} />
+          <KpiCard label="Unknown" value={num(statusCount("unknown"))} foot="never counted as pass or fail" tone={statusCount("unknown") ? "warn" : undefined} />
         </div>
       )}
 
-      <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-        <Select value={filters.status} onChange={(v) => setFilter("status", v)} placeholder="Any status"
-          options={(f?.statuses ?? []).map((s) => ({ value: s.value, label: `${s.value} (${s.count})` }))} />
-        <Select value={filters.source} onChange={(v) => setFilter("source", v)} placeholder="Any source"
-          options={(f?.sources ?? []).map((s) => ({ value: s.value, label: `${s.value} (${s.count})` }))} />
-        <Select value={filters.experiment_id} onChange={(v) => setFilter("experiment_id", v)} placeholder="Any experiment"
-          options={(f?.experiments ?? []).map((e) => ({ value: e.value, label: `${e.name} (${e.count})` }))} />
-        <Select value={filters.config_id} onChange={(v) => setFilter("config_id", v)} placeholder="Any configuration"
-          options={(f?.configs ?? []).map((c) => ({ value: c.value, label: `${c.name}${c.model ? ` · ${c.model}` : ""} (${c.count})` }))} />
-        <Select value={filters.variant} onChange={(v) => setFilter("variant", v)} placeholder="Any variant"
-          options={(f?.variants ?? []).map((s) => ({ value: s.value, label: `${s.value} (${s.count})` }))} />
+      <div className="mb-3 space-y-2.5">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Status</span>
+            <Chips label="Filter by status" value={filters.status ?? ""} onChange={(v) => setFilter("status", v)}
+              options={[{ value: "", label: "All", count: f?.total }, ...(f?.statuses ?? []).map((s) => ({ value: s.value, label: s.value, count: s.count }))]} />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Source</span>
+            <Chips label="Filter by source" value={filters.source ?? ""} onChange={(v) => setFilter("source", v)}
+              options={[{ value: "", label: "All", count: f?.total }, ...(f?.sources ?? []).map((s) => ({ value: s.value, label: s.value, count: s.count }))]} />
+          </div>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <Select value={filters.experiment_id} onChange={(v) => setFilter("experiment_id", v)} placeholder="Any experiment"
+            options={(f?.experiments ?? []).map((e) => ({ value: e.value, label: `${e.name} (${e.count})` }))} />
+          <Select value={filters.config_id} onChange={(v) => setFilter("config_id", v)} placeholder="Any configuration"
+            options={(f?.configs ?? []).map((c) => ({ value: c.value, label: `${c.name}${c.model ? ` · ${c.model}` : ""} (${c.count})` }))} />
+          <Select value={filters.variant} onChange={(v) => setFilter("variant", v)} placeholder="Any variant"
+            options={(f?.variants ?? []).map((s) => ({ value: s.value, label: `${s.value} (${s.count})` }))} />
+        </div>
       </div>
       {active.length > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
+        <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs">
           {active.map(([k, v]) => (
-            <button key={k} onClick={() => setFilter(k as keyof Filters, "")}
-              className="inline-flex items-center gap-1 rounded-md border bg-panel px-2 py-1 hover:bg-panel-2">
+            <button key={k} onClick={() => setFilter(k as keyof Filters, "")} title="Remove this filter"
+              className="inline-flex h-[26px] items-center gap-1 rounded-full border bg-panel px-2.5 transition hover:border-border-strong">
               <span className="text-muted">{k.replace("_id", "")}:</span>
               <span className="max-w-48 truncate">{k === "experiment_id" ? expName(v!) : k === "config_id" ? (f?.configs.find((c) => c.value === v)?.name ?? v) : v}</span>
-              <X className="h-3 w-3" />
+              <X className="h-3 w-3 text-muted" />
             </button>
           ))}
-          <button className="text-muted hover:text-text" onClick={() => { setFilters({}); setOffset(0); }}>Clear all</button>
+          <button className="px-1 text-muted hover:text-text" onClick={() => { setFilters({}); setOffset(0); }}>Clear all</button>
         </div>
       )}
       <ErrorBox error={facets.error || list.error} />
+      {list.data?.blind && (
+        <Callout tone="accent" icon={EyeOff} className="mb-3" title="Blind view">
+          Configuration, variant, routing, latency, tokens and cost are hidden in blind review for your role, so outputs are judged without knowing which model produced them.
+        </Callout>
+      )}
 
       {list.isLoading ? <Spinner label="Loading traces…" /> : !list.data?.items.length ? (
         <Empty title={active.length ? "No traces match these filters" : "No traces yet"}>
@@ -136,33 +153,40 @@ export default function TracesPage() {
       ) : (
         <>
           <Table head={["Trace", "Status", "Source", "Experiment / variant", "Configuration", "Latency", "Tokens in/out", "Cost", "Events", "When", ""]}>
-            {list.data.items.map((t) => (
-              <tr key={t.id} className="cursor-pointer hover:bg-panel-2" onClick={() => setOpen(t.id)}>
-                <Td><span className="mono text-xs">{t.id}</span>
-                  {t.error && <div className="mt-0.5 line-clamp-1 max-w-56 text-xs text-bad" title={t.error}>{t.error}</div>}</Td>
-                <Td><StatusBadge status={t.status} /></Td>
-                <Td className="whitespace-nowrap text-xs">{t.source}{t.routing && <span className="text-muted"> · {t.routing}</span>}
-                  {t.source === "playground" && <div className="text-[11px] text-muted">paired, not sent to Flagsmith</div>}</Td>
-                <Td className="text-xs">
-                  {t.experiment_id ? <div className="max-w-48 truncate" title={expName(t.experiment_id) ?? ""}>{expName(t.experiment_id)}</div> : <span className="text-muted">—</span>}
-                  {t.variant_key && <Badge tone="info" className="mt-0.5">{t.variant_key}</Badge>}
-                </Td>
-                <Td className="max-w-56 text-xs"><span className="line-clamp-2">{t.config_name ?? "—"}</span></Td>
-                <Td className="whitespace-nowrap mono text-xs">{ms(t.latency_ms)}</Td>
-                <Td className="whitespace-nowrap mono text-xs">{t.input_tokens ?? "—"} / {t.output_tokens ?? "—"}</Td>
-                <Td className={t.cost_usd == null ? "whitespace-nowrap text-xs text-warn" : "whitespace-nowrap mono text-xs"}>{usd(t.cost_usd, 6)}</Td>
-                <Td>{t.events_status === "none" ? <span className="text-xs text-muted">—</span> : <StatusBadge status={t.events_status} />}</Td>
-                <Td className="whitespace-nowrap text-xs text-muted" >{ago(t.created_at)}</Td>
-                <Td>
-                  {canReview && (
-                    <span onClick={(e) => e.stopPropagation()}>
-                      <Button size="sm" variant="ghost" title="Send to the human review queue" loading={queue.isPending && queue.variables === t.id}
-                        onClick={() => queue.mutate(t.id)}><ClipboardList className="h-3.5 w-3.5" /> Review</Button>
-                    </span>
-                  )}
-                </Td>
-              </tr>
-            ))}
+            {list.data.items.map((t) => {
+              const blind = !!(t.blind ?? list.data.blind);
+              return (
+                <tr key={t.id} className="cursor-pointer" onClick={() => setOpen(t.id)}>
+                  <Td><span className="mono text-[12.5px]">{t.id}</span>
+                    {t.error && <div className="mt-0.5 line-clamp-1 max-w-56 text-xs text-bad" title={t.error}>{t.error}</div>}</Td>
+                  <Td><StatusBadge status={t.status} /></Td>
+                  <Td className="whitespace-nowrap text-xs">
+                    <div className="flex items-center gap-1.5">
+                      <Badge className="border bg-transparent">{t.source}</Badge>
+                      {t.routing && <span className="text-muted">{t.routing}</span>}
+                    </div>
+                    {t.source === "playground" && <div className="mt-0.5 text-[11px] text-muted">paired, not sent to Flagsmith</div>}</Td>
+                  <Td className="text-xs">
+                    {t.experiment_id ? <div className="max-w-48 truncate" title={expName(t.experiment_id) ?? ""}>{expName(t.experiment_id)}</div> : <span className="text-muted">—</span>}
+                    {t.variant_key && <Badge tone="info" className="mono mt-0.5">{t.variant_key}</Badge>}
+                  </Td>
+                  <Td className="max-w-56 text-xs">{blind ? <Hidden /> : <span className="line-clamp-2">{t.config_name ?? "—"}</span>}</Td>
+                  <Td className="whitespace-nowrap mono text-xs">{blind ? <Hidden /> : ms(t.latency_ms)}</Td>
+                  <Td className="whitespace-nowrap mono text-xs">{blind ? <Hidden /> : <>{t.input_tokens ?? "—"} / {t.output_tokens ?? "—"}</>}</Td>
+                  <Td className={blind ? "whitespace-nowrap text-xs" : t.cost_usd == null ? "whitespace-nowrap text-xs text-warn" : "whitespace-nowrap mono text-xs"}>{blind ? <Hidden /> : usd(t.cost_usd, 6)}</Td>
+                  <Td>{t.events_status === "none" ? <span className="text-xs text-muted">—</span> : <StatusBadge status={t.events_status} />}</Td>
+                  <Td className="whitespace-nowrap text-xs text-muted"><span title={new Date(t.created_at).toLocaleString()}>{ago(t.created_at)}</span></Td>
+                  <Td>
+                    {canReview && (
+                      <span onClick={(e) => e.stopPropagation()}>
+                        <Button size="sm" variant="ghost" title="Send to the human review queue" loading={queue.isPending && queue.variables === t.id}
+                          onClick={() => queue.mutate(t.id)}><ClipboardList className="h-3.5 w-3.5" /> Review</Button>
+                      </span>
+                    )}
+                  </Td>
+                </tr>
+              );
+            })}
           </Table>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-muted">
             <span>{num(offset + 1)}–{num(Math.min(offset + limit, total))} of {num(total)} traces{list.isFetching && " · updating…"}</span>
@@ -181,4 +205,8 @@ export default function TracesPage() {
       <TraceDrawer id={open} onClose={() => setOpen(null)} />
     </div>
   );
+}
+
+function Hidden() {
+  return <span className="font-sans text-[11px] italic text-muted" title="Hidden in blind review">hidden</span>;
 }

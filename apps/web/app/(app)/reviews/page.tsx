@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { can, useProject } from "@/components/project-context";
 import { DraftVersion, ReviewDetail } from "@/components/reviews/review-detail";
 import { inputText, ReviewList, Taxonomy } from "@/components/reviews/types";
-import { Badge, Button, Empty, ErrorBox, PageHeader, Select, Spinner, StatusBadge, Tabs, cn } from "@/components/ui";
+import { Badge, Button, Callout, Chips, Empty, ErrorBox, PageHeader, SectionLabel, Select, Spinner, StatusBadge, Tile } from "@/components/ui";
 import { api } from "@/lib/api";
 import { ago, num } from "@/lib/format";
 
@@ -71,16 +71,26 @@ export default function ReviewsPage() {
           </Button>
         )} />
 
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <Tabs value={status} onChange={setStatus} tabs={[
-          { value: "pending", label: <>Pending <Badge tone={counts.pending ? "warn" : "neutral"}>{num(counts.pending ?? 0)}</Badge></> },
-          { value: "approved", label: <>Approved <Badge>{num(counts.approved ?? 0)}</Badge></> },
-          { value: "rejected", label: <>Rejected <Badge>{num(counts.rejected ?? 0)}</Badge></> },
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <Chips label="Filter by review status" value={status} onChange={setStatus} options={[
+          { value: "pending", label: "Pending", count: counts.pending ?? 0 },
+          { value: "approved", label: "Approved", count: counts.approved ?? 0 },
+          { value: "rejected", label: "Rejected", count: counts.rejected ?? 0 },
           { value: "all", label: "All" },
         ]} />
-        <Select className="mb-4 w-64" value={experiment} onChange={setExperiment} placeholder="All experiments and sources"
+        <Select className="w-full sm:w-64" value={experiment} onChange={setExperiment} placeholder="All experiments and sources"
           options={(facets.data?.experiments ?? []).map((e) => ({ value: e.value, label: e.name }))} />
       </div>
+      {list.data && (list.data.blind ? (
+        <Callout tone="accent" icon={EyeOff} className="mb-4" title="Blind review">
+          Model, configuration, variant, latency, tokens and cost are hidden so each output is judged on its own merits.
+          {canReveal && " As an admin you can reveal identities with the button above."}
+        </Callout>
+      ) : (
+        <Callout tone="warn" icon={Eye} className="mb-4" title="Identities revealed">
+          You can see which model and configuration produced each output. Switch back to blind review to reduce bias.
+        </Callout>
+      ))}
       <ErrorBox error={list.error || taxonomy.error} />
 
       {list.isLoading ? <Spinner label="Loading the queue…" /> : !items.length ? (
@@ -91,30 +101,29 @@ export default function ReviewsPage() {
         </Empty>
       ) : (
         <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
-          <div className="space-y-2">
-            <div className="overflow-hidden rounded-xl border bg-panel">
+          <div className="min-w-0 space-y-3">
+            <SectionLabel className="mb-0">Queue · {num(total)}</SectionLabel>
+            <div className="space-y-2">
               {items.map((r) => (
-                <button key={r.id} onClick={() => setSelected(r.id)}
-                  className={cn("block w-full border-b px-3 py-2.5 text-left last:border-b-0 hover:bg-panel-2",
-                    current?.id === r.id && "bg-accent-soft/60")}>
+                <Tile key={r.id} onClick={() => setSelected(r.id)} active={current?.id === r.id} className="p-3">
                   <div className="flex items-center justify-between gap-2">
                     <StatusBadge status={r.status} />
                     <span className="text-[11px] text-muted">{ago(r.reviewed_at ?? r.created_at)}</span>
                   </div>
-                  <div className="mt-1 line-clamp-2 text-xs">{inputText(r.trace?.input_payload)}</div>
-                  <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-muted">
+                  <div className="mt-1.5 line-clamp-2 text-[12.5px]">{inputText(r.trace?.input_payload)}</div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[11px] text-muted">
                     <span>{r.reason}</span>
                     {r.trace && <>· eval <StatusBadge status={r.trace.status} /></>}
                     {!r.blind && r.trace?.config && <Badge tone="info">{r.trace.config.model}</Badge>}
                   </div>
-                </button>
+                </Tile>
               ))}
             </div>
             <div className="flex items-center justify-between text-xs text-muted">
               <span>{num(offset + 1)}–{num(Math.min(offset + PAGE, total))} of {num(total)}</span>
               <div className="flex gap-1">
-                <Button size="sm" variant="secondary" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}><ChevronLeft className="h-3.5 w-3.5" /></Button>
-                <Button size="sm" variant="secondary" disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)}><ChevronRight className="h-3.5 w-3.5" /></Button>
+                <Button size="sm" variant="secondary" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))} title="Previous page"><ChevronLeft className="h-3.5 w-3.5" /></Button>
+                <Button size="sm" variant="secondary" disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)} title="Next page"><ChevronRight className="h-3.5 w-3.5" /></Button>
               </div>
             </div>
           </div>

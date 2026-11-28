@@ -5,7 +5,7 @@ import { Trash2, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { can, useProject } from "@/components/project-context";
-import { Badge, Button, Card, Empty, ErrorBox, Field, Input, Modal, PageHeader, Select, Spinner, Table, Td } from "@/components/ui";
+import { Badge, Button, Callout, Card, Empty, ErrorBox, Field, Input, Modal, PageHeader, Select, Spinner, Table, Td, Tile } from "@/components/ui";
 import { api, del, patch, post } from "@/lib/api";
 import { ago } from "@/lib/format";
 
@@ -58,13 +58,14 @@ export default function TeamPage() {
             const locked = !isAdmin || (m.role === "owner" && !isOwner);
             return (
               <tr key={m.id}>
-                <Td><div className="flex items-center gap-2">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent">
-                    {m.user.name.slice(0, 1).toUpperCase()}</span>
-                  <span className="font-medium">{m.user.name}</span>{self && <Badge>you</Badge>}</div></Td>
-                <Td className="text-xs text-muted">{m.user.email}</Td>
+                <Td><div className="flex items-center gap-2.5">
+                  <span className="grid h-[30px] w-[30px] flex-none place-items-center rounded-full text-[12px] font-semibold text-white"
+                    style={{ background: "linear-gradient(135deg, #8b7cf6, #34d3a8)" }} aria-hidden="true">
+                    {initials(m.user.name)}</span>
+                  <span className="font-medium">{m.user.name}</span>{self && <Badge tone="accent">you</Badge>}</div></Td>
+                <Td className="text-[12.5px] text-muted">{m.user.email}</Td>
                 <Td>
-                  {locked ? <Badge tone={TONE[m.role]}>{m.role}</Badge> : (
+                  {locked ? <Badge tone={TONE[m.role]} dot>{m.role}</Badge> : (
                     <Select className="w-36" value={m.role} disabled={changeRole.isPending}
                       options={m.role === "owner" && !roleOptions.some((o) => o.value === "owner") ? [...roleOptions, { value: "owner", label: "Owner" }] : roleOptions}
                       onChange={(role) => {
@@ -74,7 +75,7 @@ export default function TeamPage() {
                       }} />
                   )}
                 </Td>
-                <Td className="text-xs text-muted">{ago(m.created_at)}</Td>
+                <Td className="whitespace-nowrap text-xs text-muted"><span title={new Date(m.created_at).toLocaleString()}>{ago(m.created_at)}</span></Td>
                 <Td className="text-right">
                   {isAdmin && m.role !== "owner" && !self && (
                     <Button size="sm" variant="ghost" onClick={() => setRemoving(m)} title="Remove from workspace"><Trash2 className="h-3.5 w-3.5" /></Button>
@@ -86,21 +87,21 @@ export default function TeamPage() {
         </Table>
       )}
 
-      <Card title="Roles" className="mt-6">
+      <Card title="Roles" className="mt-4">
         <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {ROLES.map((r) => (
-            <div key={r.value} className="rounded-lg border p-3">
-              <dt><Badge tone={TONE[r.value]}>{r.label}</Badge></dt>
-              <dd className="mt-1 text-xs text-muted">{r.description}</dd>
-            </div>
+            <Tile key={r.value}>
+              <dt><Badge tone={TONE[r.value]} dot>{r.label}</Badge></dt>
+              <dd className="mt-1.5 text-[12.5px] text-muted">{r.description}</dd>
+            </Tile>
           ))}
         </dl>
-        {!isAdmin && <p className="mt-3 text-xs text-muted">Only admins can add members or change roles.</p>}
+        {!isAdmin && <Callout tone="info" className="mt-3">Only admins can add members or change roles.</Callout>}
       </Card>
 
       {adding && <AddMember onClose={() => setAdding(false)} roleOptions={roleOptions} onSaved={refresh} />}
       <Modal open={!!removing} onClose={() => setRemoving(null)} title="Remove member">
-        <p className="text-sm">Remove <b>{removing?.user.name}</b> ({removing?.user.email}) from this workspace? They lose access immediately. Their past actions stay in the audit log.</p>
+        <p className="text-sm text-text-2">Remove <b>{removing?.user.name}</b> ({removing?.user.email}) from this workspace? They lose access immediately. Their past actions stay in the audit log.</p>
         <div className="mt-4 flex justify-end gap-2">
           <Button variant="ghost" onClick={() => setRemoving(null)}>Cancel</Button>
           <Button variant="danger" loading={remove.isPending} onClick={() => removing && remove.mutate(removing.id)}>Remove</Button>
@@ -109,6 +110,8 @@ export default function TeamPage() {
     </div>
   );
 }
+
+const initials = (name: string) => name.split(" ").filter(Boolean).map((s) => s[0]).join("").slice(0, 2).toUpperCase() || "?";
 
 function AddMember({ onClose, roleOptions, onSaved }: { onClose: () => void; roleOptions: { value: string; label: string }[]; onSaved: () => void }) {
   const [email, setEmail] = useState("");
@@ -132,7 +135,7 @@ function AddMember({ onClose, roleOptions, onSaved }: { onClose: () => void; rol
           <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
         </Field>
         {!pwOk && <p className="text-xs text-bad">Password must be at least 8 characters.</p>}
-        <div className="flex justify-end gap-2 pt-1">
+        <div className="flex justify-end gap-2 border-t pt-4">
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
           <Button onClick={() => add.mutate()} disabled={!emailOk || !pwOk} loading={add.isPending}>Add member</Button>
         </div>

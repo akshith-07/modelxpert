@@ -3,7 +3,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Button, Field, Input, Modal, Select } from "@/components/ui";
+import { Button, Callout, Field, Input, Modal, Select } from "@/components/ui";
 import { patch, post } from "@/lib/api";
 
 export type MetricDef = { key: string; label: string; unit: "ratio" | "ms" | "usd" | "count"; default_comparator: "lt" | "gt"; description: string };
@@ -110,10 +110,12 @@ export function RuleForm({ open, onClose, projectId, metrics, rule, onSaved }: {
           <Input value={webhook} onChange={(e) => setWebhook(e.target.value)} placeholder="https://hooks.example.com/…" maxLength={500} />
         </Field>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Enabled
+          <input type="checkbox" className="accent-accent" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Enabled
         </label>
-        {errors.length > 0 && <ul className="list-inside list-disc text-xs text-bad">{errors.map((e) => <li key={e}>{e}</li>)}</ul>}
-        <div className="flex justify-end gap-2">
+        {errors.length > 0 && (
+          <Callout tone="bad"><ul className="list-inside list-disc text-xs">{errors.map((e) => <li key={e}>{e}</li>)}</ul></Callout>
+        )}
+        <div className="flex justify-end gap-2 border-t pt-4">
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
           <Button onClick={() => save.mutate()} disabled={errors.length > 0} loading={save.isPending}>{rule ? "Save changes" : "Create rule"}</Button>
         </div>

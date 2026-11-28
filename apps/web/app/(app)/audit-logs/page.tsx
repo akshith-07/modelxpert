@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Download, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { can, useProject } from "@/components/project-context";
-import { Badge, Button, Code, Empty, ErrorBox, Input, PageHeader, Select, Spinner, Table, Td } from "@/components/ui";
+import { Badge, Button, Chips, Code, Empty, ErrorBox, Input, PageHeader, Select, Spinner, Table, Td } from "@/components/ui";
 import { api } from "@/lib/api";
 import { ago, num } from "@/lib/format";
 
@@ -77,15 +77,19 @@ export default function AuditLogsPage() {
       <PageHeader title="Audit logs"
         description="Every state change in the workspace: who did what, to which entity, and when. System actions (such as alerts firing) are attributed to “system”."
         actions={<Button variant="secondary" onClick={download} disabled={!filtered.length}><Download className="h-4 w-4" /> Export JSON</Button>} />
-      <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-        <div className="relative sm:col-span-2 lg:col-span-1">
-          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted" />
-          <Input className="pl-8" placeholder="Search ids, details…" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
+      <div className="mb-3 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Chips label="Time period" value={period} onChange={reset(setPeriod)} options={PERIODS} />
+          <div className="relative w-full sm:w-72">
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted" />
+            <Input className="pl-8" placeholder="Search ids, details…" aria-label="Search audit entries" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
+          </div>
         </div>
-        <Select value={action} onChange={reset(setAction)} placeholder="Any action" options={opts.actions} />
-        <Select value={entity} onChange={reset(setEntity)} placeholder="Any entity" options={opts.entities} />
-        <Select value={actor} onChange={reset(setActor)} placeholder="Anyone" options={opts.actors} />
-        <Select value={period} onChange={reset(setPeriod)} options={PERIODS} />
+        <div className="grid gap-2 sm:grid-cols-3">
+          <Select value={action} onChange={reset(setAction)} placeholder="Any action" options={opts.actions} />
+          <Select value={entity} onChange={reset(setEntity)} placeholder="Any entity" options={opts.entities} />
+          <Select value={actor} onChange={reset(setActor)} placeholder="Anyone" options={opts.actors} />
+        </div>
       </div>
       <ErrorBox error={logs.error} />
       {logs.isLoading || !me ? <Spinner /> : !filtered.length ? (
@@ -97,17 +101,17 @@ export default function AuditLogsPage() {
               const keys = Object.keys(l.details ?? {});
               return (
                 <tr key={l.id} className="align-top">
-                  <Td className="whitespace-nowrap text-xs" ><span title={new Date(l.created_at).toLocaleString()}>{ago(l.created_at)}</span></Td>
+                  <Td className="whitespace-nowrap text-xs text-muted"><span title={new Date(l.created_at).toLocaleString()}>{ago(l.created_at)}</span></Td>
                   <Td className="whitespace-nowrap text-xs">{l.actor_name ?? <span className="text-muted">system</span>}</Td>
-                  <Td><Badge tone={actionTone(l.action)}>{l.action}</Badge></Td>
-                  <Td className="text-xs"><div>{l.entity_type}</div>{l.entity_id && <div className="mono text-muted">{l.entity_id}</div>}</Td>
+                  <Td><Badge tone={actionTone(l.action)} className="mono">{l.action}</Badge></Td>
+                  <Td className="text-xs"><div>{l.entity_type}</div>{l.entity_id && <div className="mono text-[11.5px] text-muted break-all">{l.entity_id}</div>}</Td>
                   <Td className="text-xs">
                     {!keys.length ? <span className="text-muted">—</span> : openId === l.id ? (
                       <div><Code className="max-w-xl">{JSON.stringify(l.details, null, 2)}</Code>
-                        <button className="mt-1 text-muted hover:text-text" onClick={() => setOpenId(null)}>Hide</button></div>
+                        <button className="mt-1.5 text-muted hover:text-text" onClick={() => setOpenId(null)}>Hide</button></div>
                     ) : (
-                      <button className="max-w-md text-left text-muted hover:text-text" onClick={() => setOpenId(l.id)}>
-                        <span className="line-clamp-1">{keys.slice(0, 4).map((k) => `${k}: ${short(l.details[k])}`).join(" · ")}</span>
+                      <button className="max-w-md text-left text-muted hover:text-text" onClick={() => setOpenId(l.id)} title="Show full details">
+                        <span className="mono line-clamp-1 text-[11.5px]">{keys.slice(0, 4).map((k) => `${k}: ${short(l.details[k])}`).join(" · ")}</span>
                       </button>
                     )}
                   </Td>
