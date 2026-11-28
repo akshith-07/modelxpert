@@ -15,8 +15,8 @@ export function CapabilityPicker({ value, onChange }: { value: string[]; onChang
         const on = value.includes(c.value);
         return (
           <label key={c.value}
-            className={cn("inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition",
-              on ? "border-accent bg-accent-soft text-accent" : "hover:bg-panel-2")}>
+            className={cn("inline-flex h-[30px] cursor-pointer select-none items-center gap-1.5 rounded-full border px-3 text-[12.5px] transition",
+              on ? "border-transparent bg-accent-soft font-medium text-accent" : "bg-panel text-text-2 hover:border-border-strong hover:text-text")}>
             <input type="checkbox" className="accent-[var(--accent)]" checked={on} onChange={() => toggle(c.value)} />
             {c.label}
           </label>

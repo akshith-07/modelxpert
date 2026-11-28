@@ -3,8 +3,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeftRight } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Badge, Button, Card, Empty, ErrorBox, Field, Select, Spinner, cn } from "@/components/ui";
+import { Badge, Button, Callout, Card, Empty, ErrorBox, Field, Segmented, Select, Spinner, Tile, cn } from "@/components/ui";
 import { api } from "@/lib/api";
+import { HighlightVars } from "./prompt-code";
 import { DiffField, DiffResult, DiffRow, PromptTemplate, PromptVersion } from "./types";
 
 const FIELD_LABELS: Record<keyof DiffResult["fields"], string> = {
@@ -36,33 +37,35 @@ function collapse(rows: DiffRow[], show: boolean): (DiffRow | { hidden: number; 
   return out;
 }
 
-const cellTone = { same: "", changed: "bg-warn-soft/60", added: "bg-good-soft/70", removed: "bg-bad-soft/70" } as const;
+// Prototype diff colours: removed / old lines on bad-soft, added / new lines on good-soft.
+const leftTone = { same: "", changed: "bg-bad-soft", added: "", removed: "bg-bad-soft" } as const;
+const rightTone = { same: "", changed: "bg-good-soft text-text", added: "bg-good-soft text-text", removed: "" } as const;
 
 function SideBySide({ field, showAll }: { field: DiffField; showAll: boolean }) {
   if (!field.rows.length) return <p className="text-sm text-muted">Empty in both versions.</p>;
   const items = collapse(field.rows, showAll);
   return (
-    <div className="overflow-x-auto rounded-lg border">
-      <table className="mono w-full table-fixed text-xs">
+    <div className="overflow-x-auto rounded-[12px] border bg-bg-elev">
+      <table className="mono w-full min-w-[560px] table-fixed text-[12.5px] leading-[1.7] text-text-2">
         <colgroup><col className="w-10" /><col /><col className="w-10" /><col /></colgroup>
         <tbody>
           {items.map((it, idx) => "hidden" in it ? (
             <tr key={it.key} className="bg-panel-2 text-muted">
-              <td colSpan={4} className="px-3 py-1 text-center text-[11px]">{it.hidden} unchanged line{it.hidden === 1 ? "" : "s"}</td>
+              <td colSpan={4} className="px-3 py-1 text-center font-sans text-[11px]">{it.hidden} unchanged line{it.hidden === 1 ? "" : "s"}</td>
             </tr>
           ) : (
             <tr key={idx} className="align-top">
-              <td className="select-none border-r px-2 py-0.5 text-right text-muted">{it.left?.n ?? ""}</td>
-              <td className={cn("whitespace-pre-wrap break-words border-r px-2 py-0.5",
-                it.left ? (it.kind === "added" ? "" : cellTone[it.kind]) : "bg-panel-2/60")}>
+              <td className="select-none border-r px-2 text-right text-muted opacity-55">{it.left?.n ?? ""}</td>
+              <td className={cn("whitespace-pre-wrap break-words border-r px-2",
+                it.left ? leftTone[it.kind] : "bg-panel-2/60")}>
                 {it.left && (it.kind === "removed" || it.kind === "changed") && <span className="mr-1 select-none text-bad">−</span>}
-                {it.left?.text ?? ""}
+                {it.left ? <HighlightVars text={it.left.text} /> : ""}
               </td>
-              <td className="select-none border-r px-2 py-0.5 text-right text-muted">{it.right?.n ?? ""}</td>
-              <td className={cn("whitespace-pre-wrap break-words px-2 py-0.5",
-                it.right ? (it.kind === "removed" ? "" : it.kind === "changed" ? "bg-good-soft/60" : cellTone[it.kind]) : "bg-panel-2/60")}>
+              <td className="select-none border-r px-2 text-right text-muted opacity-55">{it.right?.n ?? ""}</td>
+              <td className={cn("whitespace-pre-wrap break-words px-2",
+                it.right ? rightTone[it.kind] : "bg-panel-2/60")}>
                 {it.right && (it.kind === "added" || it.kind === "changed") && <span className="mr-1 select-none text-good">+</span>}
-                {it.right?.text ?? ""}
+                {it.right ? <HighlightVars text={it.right.text} /> : ""}
               </td>
             </tr>
           ))}
@@ -101,26 +104,31 @@ export function VersionDiff({ templates, current }: { templates: PromptTemplate[
           </Button>
           <Field label="Right (after)"><Select value={b} onChange={setB} options={options} /></Field>
         </div>
-        <label className="mt-3 flex items-center gap-2 text-xs text-muted">
-          <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> Show unchanged lines
-        </label>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Segmented size="sm" label="Lines shown" value={showAll ? "all" : "changes"} onChange={(v) => setShowAll(v === "all")}
+            options={[{ value: "changes", label: "Changes with context" }, { value: "all", label: "Show unchanged lines" }]} />
+          <span className="flex items-center gap-3 text-[11.5px] text-muted">
+            <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-[3px] bg-bad-soft ring-1 ring-bad/40" />before</span>
+            <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-[3px] bg-good-soft ring-1 ring-good/40" />after</span>
+          </span>
+        </div>
       </Card>
 
       {a === b ? (
         <Empty title="Pick two different versions">Choose another version on the left or the right to compare line by line.</Empty>
       ) : q.isLoading ? <Spinner /> : q.error ? <ErrorBox error={q.error} /> : d ? (
         <>
-          {d.identical && <div className="rounded-lg bg-info-soft px-3 py-2 text-sm text-info">The prompt content is identical in both versions.</div>}
+          {d.identical && <Callout tone="info">The prompt content is identical in both versions.</Callout>}
           <div className="flex flex-wrap gap-2 text-xs">
-            {d.variables.added.map((v) => <Badge key={`va${v}`} tone="good">+ {`{{${v}}}`}</Badge>)}
-            {d.variables.removed.map((v) => <Badge key={`vr${v}`} tone="bad">− {`{{${v}}}`}</Badge>)}
+            {d.variables.added.map((v) => <Badge key={`va${v}`} tone="good" className="mono">+ {`{{${v}}}`}</Badge>)}
+            {d.variables.removed.map((v) => <Badge key={`vr${v}`} tone="bad" className="mono">− {`{{${v}}}`}</Badge>)}
             {d.tags.added.map((v) => <Badge key={`ta${v}`} tone="good">+ tag {v}</Badge>)}
             {d.tags.removed.map((v) => <Badge key={`tr${v}`} tone="bad">− tag {v}</Badge>)}
           </div>
           {(d.a.notes || d.b.notes) && (
             <div className="grid gap-3 text-xs md:grid-cols-2">
-              <div className="rounded-lg bg-panel-2 p-2"><span className="text-muted">v{d.a.version} notes: </span>{d.a.notes || "—"}</div>
-              <div className="rounded-lg bg-panel-2 p-2"><span className="text-muted">v{d.b.version} notes: </span>{d.b.notes || "—"}</div>
+              <Tile className="p-3"><span className="mono text-muted">v{d.a.version}</span><span className="text-muted"> notes: </span>{d.a.notes || "—"}</Tile>
+              <Tile className="p-3"><span className="mono text-muted">v{d.b.version}</span><span className="text-muted"> notes: </span>{d.b.notes || "—"}</Tile>
             </div>
           )}
           {(Object.keys(FIELD_LABELS) as (keyof DiffResult["fields"])[]).map((k) => {

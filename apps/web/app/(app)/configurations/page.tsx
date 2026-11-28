@@ -9,7 +9,8 @@ import { can, useProject } from "@/components/project-context";
 import { ConfigDetailModal, ParamChips } from "@/components/prompts/config-detail";
 import { ProjectGate } from "@/components/prompts/project-gate";
 import { AIConfig, AIModel } from "@/components/prompts/types";
-import { Badge, Empty, ErrorBox, Input, LinkButton, PageHeader, Select, Spinner, StatusBadge, Table, Td } from "@/components/ui";
+import { ProviderLogo } from "@/components/providers/provider-logo";
+import { Badge, Chips, cn, Empty, ErrorBox, IconTile, Input, LinkButton, PageHeader, Select, Spinner, StatusBadge, Table, Td } from "@/components/ui";
 import { api } from "@/lib/api";
 import { ago } from "@/lib/format";
 
@@ -61,36 +62,48 @@ function Configurations() {
         </Empty>
       ) : (
         <>
-          <div className="mb-4 flex flex-wrap items-center gap-3">
-            <div className="relative w-full sm:w-72">
-              <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted" />
-              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, model, prompt or id" className="pl-8" />
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <Chips label="Archived configurations" value={showArchived ? "all" : "active"} onChange={(v) => setShowArchived(v === "all")}
+              options={[
+                { value: "active", label: "Active", count: all.length - archivedCount },
+                { value: "all", label: "Including archived", count: all.length },
+              ]} />
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              {usedModels.length > 1 && (
+                <Select value={modelFilter} onChange={setModelFilter} placeholder="All models" className="w-full sm:w-56"
+                  options={usedModels.map(([id, name]) => ({ value: id, label: name }))} />
+              )}
+              <div className="relative w-full sm:w-72">
+                <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted" />
+                <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, model, prompt or id" aria-label="Search configurations" className="pl-8" />
+              </div>
             </div>
-            {usedModels.length > 1 && (
-              <Select value={modelFilter} onChange={setModelFilter} placeholder="All models" className="w-full sm:w-56"
-                options={usedModels.map(([id, name]) => ({ value: id, label: name }))} />
-            )}
-            <label className="flex items-center gap-2 text-sm text-muted">
-              <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
-              Show archived{archivedCount ? ` (${archivedCount})` : ""}
-            </label>
           </div>
           {!list.length ? <Empty title="No configurations match these filters" /> : (
             <Table head={["Configuration", "Model", "Prompt", "Parameters", "Format", "Processor", "Created"]}>
               {list.map((c) => (
-                <tr key={c.id} className="cursor-pointer hover:bg-panel-2" onClick={() => setOpen(c.id)}>
+                <tr key={c.id} className={cn("cursor-pointer", c.archived && "text-muted")} onClick={() => setOpen(c.id)}>
                   <Td>
-                    <div className="flex items-center gap-2 font-medium"><Workflow className="h-4 w-4 shrink-0 text-muted" />{c.name}</div>
-                    <div className="mono mt-0.5 text-[11px] text-muted">{c.id}</div>
-                    {c.archived && <Badge className="mt-1">archived</Badge>}
+                    <div className="flex items-center gap-2.5">
+                      <IconTile icon={Workflow} size="sm" tone={c.archived ? "neutral" : "accent"} />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5 font-medium">{c.name}{c.archived && <Badge>archived</Badge>}</div>
+                        <div className="mono mt-0.5 text-[11px] text-muted">{c.id}</div>
+                      </div>
+                    </div>
                   </Td>
                   <Td>
-                    <div className="whitespace-nowrap">{c.model.display_name}</div>
-                    <div className="text-xs text-muted">{c.model.provider}</div>
+                    <div className="flex items-center gap-2">
+                      <ProviderLogo kind={c.model.provider_kind} label={c.model.provider} size="sm" />
+                      <div className="min-w-0">
+                        <div className="whitespace-nowrap">{c.model.display_name}</div>
+                        <div className="text-xs text-muted">{c.model.provider}</div>
+                      </div>
+                    </div>
                   </Td>
                   <Td>
                     <Link href={`/prompts?version=${c.prompt.id}`} onClick={(e) => e.stopPropagation()} className="whitespace-nowrap hover:text-accent">
-                      {c.prompt.template_name} v{c.prompt.version}
+                      {c.prompt.template_name} <span className="mono">v{c.prompt.version}</span>
                     </Link>
                     {c.prompt.status !== "published" && <div className="mt-1"><StatusBadge status={c.prompt.status} /></div>}
                   </Td>
@@ -99,7 +112,7 @@ function Configurations() {
                     <Badge tone={c.response_format === "json" ? "accent" : "neutral"}>{c.response_format}</Badge>
                     {c.output_schema && <div className="mt-1 text-[11px] text-muted">with schema</div>}
                   </Td>
-                  <Td><Badge>{c.processor?.strategy ?? "auto"}</Badge></Td>
+                  <Td><Badge className="mono">{c.processor?.strategy ?? "auto"}</Badge></Td>
                   <Td className="whitespace-nowrap text-xs text-muted">{ago(c.created_at)}</Td>
                 </tr>
               ))}

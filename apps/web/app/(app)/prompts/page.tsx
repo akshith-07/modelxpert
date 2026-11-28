@@ -9,7 +9,7 @@ import { ProjectGate } from "@/components/prompts/project-gate";
 import { CloneTemplateModal, EditTemplateModal, NewTemplateModal } from "@/components/prompts/template-modals";
 import { PromptTemplate, VersionCounts } from "@/components/prompts/types";
 import { PanelTab, VersionPanel } from "@/components/prompts/version-panel";
-import { Badge, Button, Card, Empty, ErrorBox, Input, PageHeader, Spinner, StatusBadge, cn } from "@/components/ui";
+import { Badge, Button, Card, Empty, ErrorBox, Input, PageHeader, SectionLabel, Spinner, StatusBadge, Tile, cn } from "@/components/ui";
 import { api } from "@/lib/api";
 import { ago } from "@/lib/format";
 
@@ -83,83 +83,83 @@ function PromptStudio() {
           A template holds a system prompt, a user message template with {"{{variables}}"} and optional few-shot examples, in numbered versions.
         </Empty>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
-          <aside className="space-y-3">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted" />
-              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search templates" className="pl-8" />
+        <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
+          <Card className="self-start">
+            <div className="-m-2.5 space-y-2">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted" />
+                <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search templates" aria-label="Search templates" className="pl-8" />
+              </div>
+              <nav aria-label="Prompt templates" className="space-y-1.5">
+                {!filtered.length && <p className="px-1 py-2 text-sm text-muted">No templates match.</p>}
+                {filtered.map((t) => {
+                  const pub = t.versions.filter((v) => v.status === "published").length;
+                  const drafts = t.versions.filter((v) => v.status === "draft").length;
+                  const on = t.id === template?.id;
+                  return (
+                    <Tile key={t.id} onClick={() => go({ t: t.id, v: undefined })} active={on}
+                      className={cn("px-3 py-2.5", on ? "bg-accent-soft" : "border-transparent bg-transparent hover:bg-panel-2")}>
+                      <span className="flex items-center gap-2 text-[13.5px] font-semibold">
+                        <Sparkles className={cn("h-3.5 w-3.5 shrink-0", on ? "text-accent" : "text-muted")} /><span className="truncate">{t.name}</span>
+                      </span>
+                      <span className="mt-1 flex flex-wrap items-center gap-1 text-[12px] text-muted">
+                        <span>{t.versions.length} version{t.versions.length === 1 ? "" : "s"}</span>
+                        {pub > 0 && <Badge tone="good">{pub} published</Badge>}
+                        {drafts > 0 && <Badge tone="warn">{drafts} draft{drafts === 1 ? "" : "s"}</Badge>}
+                      </span>
+                    </Tile>
+                  );
+                })}
+              </nav>
             </div>
-            <nav className="space-y-1">
-              {!filtered.length && <p className="px-1 text-sm text-muted">No templates match.</p>}
-              {filtered.map((t) => {
-                const pub = t.versions.filter((v) => v.status === "published").length;
-                const drafts = t.versions.filter((v) => v.status === "draft").length;
-                return (
-                  <button key={t.id} onClick={() => go({ t: t.id, v: undefined })}
-                    className={cn("w-full rounded-lg border px-3 py-2 text-left transition",
-                      t.id === template?.id ? "border-accent bg-accent-soft" : "bg-panel hover:bg-panel-2")}>
-                    <div className="flex items-center gap-2 text-sm font-medium"><Sparkles className="h-3.5 w-3.5 shrink-0 text-muted" /><span className="truncate">{t.name}</span></div>
-                    <div className="mt-1 flex flex-wrap gap-1 text-[11px]">
-                      <Badge>{t.versions.length} version{t.versions.length === 1 ? "" : "s"}</Badge>
-                      {pub > 0 && <Badge tone="good">{pub} published</Badge>}
-                      {drafts > 0 && <Badge tone="warn">{drafts} draft{drafts === 1 ? "" : "s"}</Badge>}
-                    </div>
-                  </button>
-                );
-              })}
-            </nav>
-          </aside>
+          </Card>
 
           {template && version ? (
             <div className="min-w-0 space-y-4">
               <Card>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h2 className="text-base font-semibold">{template.name}</h2>
-                    <p className="mt-0.5 text-sm text-muted">{template.description || "No description."}</p>
+                    <h2 className="text-[16px] font-semibold tracking-tight">{template.name}</h2>
+                    <p className="mt-0.5 text-[12.5px] text-muted">{template.description || "No description."}</p>
                   </div>
                   {canEdit && (
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <Button size="sm" variant="secondary" onClick={() => setModal("edit")}><Pencil className="h-3.5 w-3.5" /> Edit details</Button>
                       <Button size="sm" variant="secondary" onClick={() => setModal("clone")}><Copy className="h-3.5 w-3.5" /> Clone template</Button>
                     </div>
                   )}
                 </div>
+
+                <SectionLabel className="mt-4">Version history</SectionLabel>
+                <div role="list" aria-label="Versions" className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 md:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">
+                  {[...template.versions].reverse().map((v) => {
+                    const c = usage.data?.[v.id];
+                    return (
+                      <div role="listitem" key={v.id} className="min-w-0">
+                        <Tile onClick={() => go({ v: v.id })} active={v.id === version.id} className="h-full bg-panel px-3 py-2.5 hover:border-border-strong">
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="mono text-[13px] font-semibold">v{v.version}</span>
+                            <StatusBadge status={v.status} />
+                          </span>
+                          {v.notes && <span className="mt-0.5 line-clamp-2 block text-[11.5px] text-muted">{v.notes}</span>}
+                          {v.tags?.length > 0 && (
+                            <span className="mt-1 flex flex-wrap gap-1">{v.tags.map((tag) => <Badge key={tag} tone="info">{tag}</Badge>)}</span>
+                          )}
+                          <span className="mt-1 block text-[11px] text-muted">
+                            {ago(v.published_at ?? v.created_at)}
+                            {c && (c.configurations > 0 || c.experiments > 0) && ` · ${c.configurations} config${c.configurations === 1 ? "" : "s"} · ${c.experiments} exp`}
+                            {c && c.active_experiments > 0 && <span className="text-info"> · {c.active_experiments} active</span>}
+                          </span>
+                        </Tile>
+                      </div>
+                    );
+                  })}
+                </div>
               </Card>
 
-              <div className="grid gap-4 xl:grid-cols-[240px_minmax(0,1fr)]">
-                <Card title="Version history" className="self-start">
-                  <ol className="-mx-2 space-y-1">
-                    {[...template.versions].reverse().map((v) => {
-                      const c = usage.data?.[v.id];
-                      return (
-                        <li key={v.id}>
-                          <button onClick={() => go({ v: v.id })}
-                            className={cn("w-full rounded-lg px-2 py-2 text-left", v.id === version.id ? "bg-accent-soft" : "hover:bg-panel-2")}>
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-sm font-medium">v{v.version}</span>
-                              <StatusBadge status={v.status} />
-                            </div>
-                            {v.notes && <div className="mt-0.5 line-clamp-2 text-xs text-muted">{v.notes}</div>}
-                            {v.tags?.length > 0 && (
-                              <div className="mt-1 flex flex-wrap gap-1">{v.tags.map((tag) => <Badge key={tag} tone="info">{tag}</Badge>)}</div>
-                            )}
-                            <div className="mt-1 text-[11px] text-muted">
-                              {ago(v.published_at ?? v.created_at)}
-                              {c && (c.configurations > 0 || c.experiments > 0) && ` · ${c.configurations} config${c.configurations === 1 ? "" : "s"} · ${c.experiments} exp`}
-                              {c && c.active_experiments > 0 && <span className="text-info"> · {c.active_experiments} active</span>}
-                            </div>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                </Card>
-
-                <VersionPanel projectId={project.id} template={template} version={version} templates={templates}
-                  counts={usage.data?.[version.id]} canEdit={canEdit} tab={tab} onTab={(t) => go({ tab: t })}
-                  onChanged={refresh} onSelectVersion={(id) => go({ v: id })} />
-              </div>
+              <VersionPanel projectId={project.id} template={template} version={version} templates={templates}
+                counts={usage.data?.[version.id]} canEdit={canEdit} tab={tab} onTab={(t) => go({ tab: t })}
+                onChanged={refresh} onSelectVersion={(id) => go({ v: id })} />
             </div>
           ) : <Empty title="Select a template" />}
         </div>

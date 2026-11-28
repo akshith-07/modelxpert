@@ -1,7 +1,8 @@
 "use client";
 
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
-import { Button, Textarea } from "@/components/ui";
+import { Button, SectionLabel, Textarea, Tile } from "@/components/ui";
+import { PromptCode } from "./prompt-code";
 import { asText, FewShot } from "./types";
 
 /** Edits [{input, output}] few-shot examples. Values that are not strings (e.g. JSON objects) are kept as-is until edited. */
@@ -28,9 +29,9 @@ export function FewShotEditor({ value, onChange, readOnly }: { value: FewShot[];
       {value.map((ex, i) => {
         const missing = [ex.input, ex.output].map((x) => x === undefined || x === null || x === "");
         return (
-          <div key={i} className="rounded-lg border bg-panel-2/50 p-3">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-medium text-muted">Example {i + 1}</span>
+          <Tile key={i}>
+            <div className="mb-2 flex min-h-[30px] items-center justify-between">
+              <SectionLabel className="mb-0">Example {i + 1}</SectionLabel>
               {!readOnly && (
                 <div className="flex gap-1">
                   <Button size="sm" variant="ghost" title="Move up" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp className="h-3.5 w-3.5" /></Button>
@@ -41,19 +42,23 @@ export function FewShotEditor({ value, onChange, readOnly }: { value: FewShot[];
             </div>
             <div className="grid gap-2 md:grid-cols-2">
               <div>
-                <div className="mb-1 text-[11px] uppercase tracking-wide text-muted">User input</div>
-                <Textarea readOnly={readOnly} value={asText(ex.input)} onChange={(e) => update(i, "input", e.target.value)}
-                  className="min-h-20" placeholder="Example input" />
+                <div className="mb-1 text-[11.5px] font-medium text-text-2">User input</div>
+                {readOnly ? <PromptCode text={asText(ex.input)} label={`Example ${i + 1} user input`} className="max-h-60" /> : (
+                  <Textarea value={asText(ex.input)} onChange={(e) => update(i, "input", e.target.value)}
+                    className="min-h-20 bg-bg-elev" placeholder="Example input" aria-label={`Example ${i + 1} user input`} />
+                )}
                 {missing[0] && <p className="mt-1 text-xs text-warn">Input is empty.</p>}
               </div>
               <div>
-                <div className="mb-1 text-[11px] uppercase tracking-wide text-muted">Expected assistant output</div>
-                <Textarea readOnly={readOnly} value={asText(ex.output)} onChange={(e) => update(i, "output", e.target.value)}
-                  className="min-h-20" placeholder="Example output" />
+                <div className="mb-1 text-[11.5px] font-medium text-text-2">Expected assistant output</div>
+                {readOnly ? <PromptCode text={asText(ex.output)} label={`Example ${i + 1} expected output`} className="max-h-60" /> : (
+                  <Textarea value={asText(ex.output)} onChange={(e) => update(i, "output", e.target.value)}
+                    className="min-h-20 bg-bg-elev" placeholder="Example output" aria-label={`Example ${i + 1} expected output`} />
+                )}
                 {missing[1] && <p className="mt-1 text-xs text-warn">Output is empty.</p>}
               </div>
             </div>
-          </div>
+          </Tile>
         );
       })}
       {!readOnly && (

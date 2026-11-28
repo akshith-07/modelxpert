@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Badge, Button, Empty, ErrorBox, Field, Input, Modal, Spinner } from "@/components/ui";
+import { Badge, Button, Callout, Empty, ErrorBox, Field, Input, Modal, Spinner } from "@/components/ui";
 import { api, post } from "@/lib/api";
 import { CapabilityPicker } from "./model-modal";
 import { ModelRow, ProviderRow } from "./types";
@@ -79,7 +79,7 @@ export function DiscoverModal({ open, onClose, provider, canAdd }: { open: boole
               onClick={() => setSelected(new Set([...selected, ...selectable]))}>Select all shown</Button>
             <Button size="sm" variant="ghost" disabled={!selected.size} onClick={() => setSelected(new Set())}>Clear</Button>
           </div>
-          <div className="max-h-80 divide-y overflow-y-auto rounded-lg border">
+          <div className="max-h-80 divide-y overflow-y-auto rounded-[12px] border bg-bg-elev">
             {shown.map((m) => {
               const has = registered.has(m);
               return (
@@ -104,7 +104,7 @@ export function DiscoverModal({ open, onClose, provider, canAdd }: { open: boole
                 </Button>
               </div>
             </>
-          ) : <p className="text-xs text-muted">Only admins can register models.</p>}
+          ) : <Callout tone="info">Only admins can register models.</Callout>}
         </div>
       )}
     </Modal>

@@ -1,16 +1,16 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2, Loader2, Lock, XCircle } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, Loader2, Lock, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { can, useProject } from "@/components/project-context";
 import { jsonError, ModelPicker, parseJsonObject, PromptVersionPicker } from "@/components/prompts/config-pickers";
 import { ProjectGate } from "@/components/prompts/project-gate";
 import { AIConfig, AIModel, ConfigCheck, PromptTemplate } from "@/components/prompts/types";
-import { Badge, Button, Card, ErrorBox, Field, Input, PageHeader, Select, Spinner, Textarea, cn } from "@/components/ui";
+import { Badge, Button, Callout, Card, ErrorBox, Field, Input, PageHeader, SectionLabel, Select, Spinner, Textarea, Tile, cn } from "@/components/ui";
 import { api, post } from "@/lib/api";
 
 type Form = {
@@ -40,6 +40,16 @@ const toParams = (f: Form) => {
   if (f.reasoning_effort) p.reasoning_effort = f.reasoning_effort;
   return p;
 };
+
+/** Numbered step title for the creation form. */
+function Step({ n, children }: { n: number; children: ReactNode }) {
+  return (
+    <span className="flex items-center gap-2">
+      <span className="tabular grid h-[22px] w-[22px] flex-none place-items-center rounded-full bg-accent-soft text-[11.5px] font-semibold text-accent" aria-hidden="true">{n}</span>
+      <span><span className="sr-only">{n}. </span>{children}</span>
+    </span>
+  );
+}
 
 export default function NewConfigurationPage() {
   return <Suspense fallback={<Spinner />}><ProjectGate><NewConfiguration /></ProjectGate></Suspense>;
@@ -161,26 +171,31 @@ function NewConfiguration() {
         description={`Project: ${project.name}. A configuration cannot be edited after it is created: experiments and Flagsmith variants refer to it by id, so its behaviour must never change.`} />
       {loading ? <Spinner /> : models.error || prompts.error ? <ErrorBox error={models.error ?? prompts.error} /> : (
         <div className="space-y-4">
-          <Card title="1. Model" subtitle="Grouped by provider. Prices come from the model settings; unset prices are shown as unknown.">
+          <Card title={<Step n={1}>Model</Step>} subtitle="Grouped by provider. Prices come from the model settings; unset prices are shown as unknown.">
             <ModelPicker models={models.data ?? []} value={f.model_id} onChange={(id) => set("model_id", id)} />
-          </Card>
-
-          <Card title="2. Prompt version" subtitle="Published versions are recommended because they are immutable.">
-            <PromptVersionPicker templates={templates} value={f.prompt_version_id} onChange={(id) => set("prompt_version_id", id)} />
-            {needsAck && (
-              <div className="mt-3 rounded-lg border border-warn/30 bg-warn-soft p-3 text-xs text-warn">
-                <div className="flex items-center gap-1.5 font-medium"><AlertTriangle className="h-3.5 w-3.5" /> This prompt version is a draft</div>
-                <p className="mt-1">Drafts can still be edited, which would silently change how this configuration behaves. Publish it in{" "}
-                  <Link href={`/prompts?version=${pv?.id}`} className="underline">Prompt Studio</Link> first for experiments and releases.</p>
-                <label className="mt-2 flex items-center gap-2 text-text">
-                  <input type="checkbox" checked={ackDraft} onChange={(e) => setAckDraft(e.target.checked)} />
-                  I understand; use the draft for exploration only.
-                </label>
-              </div>
+            {model && (model.input_cost_per_mtok === null || model.output_cost_per_mtok === null) && (
+              <Callout tone="warn" className="mt-3" title="Price unknown">
+                {model.display_name} has no input and output price in its model settings. Unless ModelXpert&apos;s built-in price list knows this model,
+                its cost is shown as unknown, never as $0. Set prices in <Link href="/providers">Model providers</Link> to track cost.
+              </Callout>
             )}
           </Card>
 
-          <Card title="3. Parameters" subtitle="Leave a field empty to use the provider default.">
+          <Card title={<Step n={2}>Prompt version</Step>} subtitle="Published versions are recommended because they are immutable.">
+            <PromptVersionPicker templates={templates} value={f.prompt_version_id} onChange={(id) => set("prompt_version_id", id)} />
+            {needsAck && (
+              <Callout tone="warn" className="mt-3" title="This prompt version is a draft">
+                <p>Drafts can still be edited, which would silently change how this configuration behaves. Publish it in{" "}
+                  <Link href={`/prompts?version=${pv?.id}`}>Prompt Studio</Link> first for experiments and releases.</p>
+                <label className="mt-2 flex items-center gap-2 font-medium text-text">
+                  <input type="checkbox" className="accent-[var(--accent)]" checked={ackDraft} onChange={(e) => setAckDraft(e.target.checked)} />
+                  I understand; use the draft for exploration only.
+                </label>
+              </Callout>
+            )}
+          </Card>
+
+          <Card title={<Step n={3}>Parameters</Step>} subtitle="Leave a field empty to use the provider default.">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <Field label="Temperature" hint="0 to 2. 0 is the most deterministic.">
                 <Input type="number" min={0} max={2} step={0.1} value={f.temperature} onChange={(e) => set("temperature", e.target.value)} />
@@ -201,22 +216,26 @@ function NewConfiguration() {
             </div>
           </Card>
 
-          <Card title="4. Output">
+          <Card title={<Step n={4}>Output</Step>}>
             <div className="space-y-3">
-              <Field label="Response format">
-                <div className="flex flex-wrap gap-2">
+              <div>
+                <span className="mb-1.5 block text-[12.5px] font-medium text-text-2">Response format</span>
+                <div className="grid gap-2 sm:grid-cols-2">
                   {(["text", "json"] as const).map((rf) => (
-                    <button key={rf} type="button" onClick={() => set("response_format", rf)}
-                      className={cn("rounded-lg border px-3 py-2 text-left text-sm", f.response_format === rf ? "border-accent bg-accent-soft" : "hover:bg-panel-2")}>
-                      <div className="font-medium">{rf}</div>
-                      <div className="text-xs text-muted">{rf === "text" ? "Free-form text (e.g. a single label)." : "A JSON object, parsed before evaluation."}</div>
-                    </button>
+                    <Tile key={rf} onClick={() => set("response_format", rf)} active={f.response_format === rf}
+                      className={cn("px-3 py-2.5", f.response_format === rf && "bg-accent-soft")}>
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="mono text-[13px] font-semibold">{rf}</span>
+                        {f.response_format === rf && <Check className="h-4 w-4 text-accent" />}
+                      </span>
+                      <span className="block text-xs text-muted">{rf === "text" ? "Free-form text (e.g. a single label)." : "A JSON object, parsed before evaluation."}</span>
+                    </Tile>
                   ))}
                 </div>
                 {f.response_format === "json" && model && !model.capabilities.includes("json_mode") && (
-                  <p className="mt-1 text-xs text-warn">{model.display_name} does not list json_mode; JSON is extracted from the text answer.</p>
+                  <Callout tone="warn" className="mt-2">{model.display_name} does not list json_mode; JSON is extracted from the text answer.</Callout>
                 )}
-              </Field>
+              </div>
               <Field label="Output JSON schema (optional)"
                 hint={<>Used by schema evaluators and available to prompts as {"{{output_schema}}"}.{pv?.variables.includes("output_schema") ? " This prompt version uses it." : ""}</>}>
                 <Textarea value={f.output_schema} onChange={(e) => set("output_schema", e.target.value)} className="min-h-32"
@@ -236,31 +255,35 @@ function NewConfiguration() {
             </div>
           </Card>
 
-          <Card title="5. Input processing" subtitle="Part of the frozen configuration, so every variant in an experiment processes inputs identically unless this is the variable under test.">
+          <Card title={<Step n={5}>Input processing</Step>} subtitle="Part of the frozen configuration, so every variant in an experiment processes inputs identically unless this is the variable under test.">
             <div className="grid gap-2 md:grid-cols-3">
               {STRATEGIES.map((s) => {
                 const blocked = s.value === "vision" && !!model && !model.capabilities.includes("vision");
                 return (
-                  <button key={s.value} type="button" onClick={() => set("strategy", s.value)}
-                    className={cn("rounded-lg border p-3 text-left text-sm", f.strategy === s.value ? "border-accent bg-accent-soft" : "hover:bg-panel-2")}>
-                    <div className="flex items-center gap-2 font-medium">{s.label}{blocked && <Badge tone="bad">needs vision</Badge>}</div>
-                    <div className="mt-1 text-xs text-muted">{s.help}</div>
-                  </button>
+                  <Tile key={s.value} onClick={() => set("strategy", s.value)} active={f.strategy === s.value}
+                    className={cn("text-sm", f.strategy === s.value && "bg-accent-soft")}>
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="mono text-[13px] font-semibold">{s.label}</span>
+                      {blocked && <Badge tone="bad">needs vision</Badge>}
+                      {f.strategy === s.value && <Check className="ml-auto h-4 w-4 text-accent" />}
+                    </span>
+                    <span className="mt-1 block text-xs text-muted">{s.help}</span>
+                  </Tile>
                 );
               })}
             </div>
           </Card>
 
-          <Card title="6. Name and create">
+          <Card title={<Step n={6}>Name and create</Step>}>
             <div className="space-y-3">
               <Field label="Name" hint="Shown in experiments, deployments and traces.">
                 <Input value={f.name} onChange={(e) => { setNameTouched(true); set("name", e.target.value); }} placeholder="e.g. gpt-oss-20b · Ticket router v2" />
               </Field>
 
-              <div className="rounded-lg border p-3 text-sm">
-                <div className="mb-1 flex items-center gap-2 text-xs font-medium text-muted">
-                  Checks {checking && <Loader2 className="h-3 w-3 animate-spin" />}
-                </div>
+              <Tile className="text-sm">
+                <SectionLabel className="flex items-center gap-2">
+                  Checks {checking && <Loader2 className="h-3 w-3 animate-spin text-accent" />}
+                </SectionLabel>
                 {checkErr ? <ErrorBox error={checkErr} /> : !check ? (
                   <p className="text-xs text-muted">{schemaErr ? "Fix the output schema JSON to run the checks." : "Checks run as you fill in the form."}</p>
                 ) : (
@@ -273,10 +296,11 @@ function NewConfiguration() {
                     {check.ok && !check.warnings.length && <div className="flex items-center gap-1.5 text-xs text-good"><CheckCircle2 className="h-3.5 w-3.5" /> Ready to create.</div>}
                   </div>
                 )}
-              </div>
+              </Tile>
 
-              <p className="flex items-start gap-1.5 text-xs text-muted"><Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                After creation the model, prompt version, parameters, format, schema and processor are fixed. To change anything later, duplicate the configuration.</p>
+              <Callout tone="info" icon={Lock}>
+                After creation the model, prompt version, parameters, format, schema and processor are fixed. To change anything later, duplicate the configuration.
+              </Callout>
               <ErrorBox error={err} />
               <div className="flex justify-end gap-2">
                 <Button variant="secondary" onClick={() => router.push("/configurations")}>Cancel</Button>

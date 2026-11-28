@@ -1,9 +1,9 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Eye, Image as ImageIcon } from "lucide-react";
+import { Eye, Image as ImageIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Badge, Button, Card, Code, Empty, ErrorBox, Field, Input, Select, Spinner, Textarea } from "@/components/ui";
+import { Badge, Button, Callout, Card, Code, Empty, ErrorBox, Field, Input, SectionLabel, Segmented, Select, Spinner, Textarea, Tile } from "@/components/ui";
 import { api, post } from "@/lib/api";
 import { AIConfig, asText, FewShot, PromptVersion, RenderResult } from "./types";
 
@@ -76,22 +76,14 @@ export function RenderPreview({ projectId, version, draft }: {
   const r = render.data;
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2 rounded-lg bg-info-soft px-3 py-2 text-xs text-info">
-        <Eye className="h-3.5 w-3.5" />
+      <Callout tone="info" icon={Eye} action={draft ? <Badge tone="warn">previewing unsaved changes</Badge> : undefined}>
         Render preview only: no model is called, nothing is stored and nothing is sent to Flagsmith.
-        {draft && <Badge tone="warn">previewing unsaved changes</Badge>}
-      </div>
+      </Callout>
 
       <Card title="Input">
         <div className="space-y-3">
-          <div className="flex gap-2">
-            {(["text", "sample"] as Source[]).map((s) => (
-              <button key={s} onClick={() => setSource(s)}
-                className={`rounded-lg border px-3 py-1.5 text-sm ${source === s ? "border-accent bg-accent-soft" : ""}`}>
-                {s === "text" ? "Free text" : "Dataset sample"}
-              </button>
-            ))}
-          </div>
+          <Segmented label="Input source" value={source} onChange={setSource}
+            options={[{ value: "text", label: "Free text" }, { value: "sample", label: "Dataset sample" }]} />
           {source === "text" ? (
             <Field label="Input text" hint="Becomes {{input}}.">
               <Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste an example input" />
@@ -145,17 +137,16 @@ export function RenderPreview({ projectId, version, draft }: {
       ) : (
         <>
           {r.warnings.length > 0 && (
-            <div className="rounded-lg border border-warn/30 bg-warn-soft px-3 py-2 text-xs text-warn">
-              <div className="mb-1 flex items-center gap-1.5 font-medium"><AlertTriangle className="h-3.5 w-3.5" /> Check before using</div>
+            <Callout tone="warn" title="Check before using">
               <ul className="list-disc pl-5">{r.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
-            </div>
+            </Callout>
           )}
           <Card title="Variables" subtitle={`Context keys available: ${r.context_keys.join(", ")}`}>
             {!r.variables.length ? <p className="text-sm text-muted">This version uses no {"{{variables}}"}.</p> : (
               <div className="space-y-1.5">
                 {r.variables.map((v) => (
                   <div key={v.name} className="flex flex-wrap items-center gap-2 text-sm">
-                    <code className="mono rounded bg-panel-2 px-1.5 py-0.5 text-xs">{`{{${v.name}}}`}</code>
+                    <code className="mono rounded-[4px] bg-accent-soft px-1.5 py-0.5 text-xs text-accent">{`{{${v.name}}}`}</code>
                     <Badge tone={v.resolved ? "good" : "warn"}>{v.resolved ? "resolved" : "empty"}</Badge>
                     {v.source && <span className="text-xs text-muted">from {v.source.replace("_", " ")}</span>}
                     {v.preview && <span className="line-clamp-1 max-w-md text-xs text-muted">= {v.preview}</span>}
@@ -169,17 +160,17 @@ export function RenderPreview({ projectId, version, draft }: {
             actions={r.sample ? <Badge tone="info">{r.sample.dataset} v{r.sample.dataset_version} · {r.sample.external_id}</Badge> : undefined}>
             <div className="space-y-2">
               {r.messages.map((m, i) => (
-                <div key={i} className={`rounded-lg border p-3 ${m.role === "system" ? "bg-panel-2" : m.role === "assistant" ? "bg-accent-soft/40" : ""}`}>
-                  <div className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted">{m.role}</div>
+                <Tile key={i} className={m.role === "assistant" ? "bg-accent-soft/40" : m.role === "system" ? undefined : "bg-panel"}>
+                  <SectionLabel className="mb-1.5">{m.role}</SectionLabel>
                   {typeof m.content === "string" ? (
-                    <pre className="mono whitespace-pre-wrap break-words text-xs">{m.content || <span className="text-muted">(empty)</span>}</pre>
+                    <Code>{m.content || <span className="text-muted">(empty)</span>}</Code>
                   ) : (
-                    <div className="space-y-1">{m.content.map((part, j) => part.type === "text"
-                      ? <pre key={j} className="mono whitespace-pre-wrap break-words text-xs">{part.text}</pre>
+                    <div className="space-y-1.5">{m.content.map((part, j) => part.type === "text"
+                      ? <Code key={j}>{part.text}</Code>
                       : <div key={j} className="flex items-center gap-1 text-xs text-muted"><ImageIcon className="h-3.5 w-3.5" /> image attachment</div>)}
                     </div>
                   )}
-                </div>
+                </Tile>
               ))}
             </div>
           </Card>

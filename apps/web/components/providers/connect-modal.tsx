@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Button, ErrorBox, Field, Input, Modal } from "@/components/ui";
+import { Button, Callout, ErrorBox, Field, Input, Modal } from "@/components/ui";
 import { patch, post } from "@/lib/api";
 import { CatalogEntry, KIND_HINTS, parseOptionalNumber, ProviderRow } from "./types";
 
@@ -112,7 +112,7 @@ export function ConnectProviderModal({ open, onClose, entry, provider, catalog }
           <Field label="Retries" hint="Transient errors only"><Input inputMode="numeric" value={retries} onChange={(e) => setRetries(e.target.value)} /></Field>
           <Field label="Spend limit (USD)" hint="Blank = no limit"><Input inputMode="decimal" value={spend} onChange={(e) => setSpend(e.target.value)} placeholder="none" /></Field>
         </div>
-        {hint.note && <p className="text-xs text-muted">{hint.note}</p>}
+        {hint.note && <Callout tone="info">{hint.note}</Callout>}
         <ErrorBox error={formError ? new Error(formError) : null} />
         <div className="flex justify-end gap-2 pt-1">
           <Button variant="secondary" onClick={onClose}>Cancel</Button>

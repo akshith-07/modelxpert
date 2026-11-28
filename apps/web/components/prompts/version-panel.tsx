@@ -4,10 +4,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Archive, Copy, Lock, Save, Send } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Badge, Button, Card, Field, Input, Modal, StatusBadge, Tabs, Textarea } from "@/components/ui";
+import { Badge, Button, Callout, Card, Empty, Field, Input, Modal, SectionLabel, Segmented, StatusBadge, Tabs, Textarea } from "@/components/ui";
 import { patch, post } from "@/lib/api";
 import { ago } from "@/lib/format";
 import { FewShotEditor } from "./few-shot-editor";
+import { PromptCode } from "./prompt-code";
 import { RenderPreview } from "./render-preview";
 import { BUILTIN_VARIABLES, detectVariables, FewShot, PromptTemplate, PromptVersion, VersionCounts } from "./types";
 import { VersionUsagePanel } from "./usage-panels";
@@ -31,6 +32,7 @@ export function VersionPanel({ projectId, template, version, templates, counts, 
 }) {
   const [draft, setDraft] = useState<Draft>(() => toDraft(version));
   const [confirm, setConfirm] = useState<null | "publish" | "archive">(null);
+  const [view, setView] = useState<"edit" | "read">("edit");
   const qc = useQueryClient();
   // Reset only when the stored content changes (another version selected, or a save landed), not on every refetch.
   const signature = `${version.id}:${version.status}:${JSON.stringify(body(toDraft(version)))}`;
@@ -81,7 +83,7 @@ export function VersionPanel({ projectId, template, version, templates, counts, 
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-semibold">{template.name} <span className="text-muted">v{version.version}</span></h2>
+            <h2 className="text-[16px] font-semibold tracking-tight">{template.name} <span className="mono text-muted">v{version.version}</span></h2>
             <StatusBadge status={version.status} />
             {dirty && <Badge tone="warn">unsaved changes</Badge>}
           </div>
@@ -119,38 +121,45 @@ export function VersionPanel({ projectId, template, version, templates, counts, 
       {tab === "editor" && (
         <div className="space-y-4">
           {version.status !== "draft" && (
-            <div className="flex items-start gap-2 rounded-lg bg-panel-2 px-3 py-2 text-sm text-muted">
-              <Lock className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>
-                {version.status === "published"
-                  ? "Published versions are immutable, so configurations and experiments that reference this version stay reproducible."
-                  : "Archived versions are read-only and cannot be chosen for new configurations."}
-                {canEdit && " To change it, create a new version from it."}
-              </span>
-            </div>
+            <Callout tone="info" icon={Lock}>
+              {version.status === "published"
+                ? "Published versions are immutable, so configurations and experiments that reference this version stay reproducible."
+                : "Archived versions are read-only and cannot be chosen for new configurations."}
+              {canEdit && " To change it, create a new version from it."}
+            </Callout>
           )}
           {!canEdit && version.status === "draft" && (
-            <div className="rounded-lg bg-panel-2 px-3 py-2 text-sm text-muted">You need the engineer role or higher to edit prompts.</div>
+            <Callout tone="info" icon={Lock}>You need the engineer role or higher to edit prompts.</Callout>
+          )}
+          {editable && (
+            <div className="flex justify-end">
+              <Segmented size="sm" label="Editor view" value={view} onChange={setView}
+                options={[{ value: "edit", label: "Edit" }, { value: "read", label: "Highlighted", title: "Read-only view with line numbers and highlighted variables" }]} />
+            </div>
           )}
           <Card title="System prompt">
-            <Textarea readOnly={!editable} value={draft.system_prompt} onChange={(e) => set("system_prompt", e.target.value)}
-              className="min-h-48" placeholder="Instructions for the model (optional)" />
+            {editable && view === "edit" ? (
+              <Textarea value={draft.system_prompt} onChange={(e) => set("system_prompt", e.target.value)}
+                className="min-h-48 bg-bg-elev" placeholder="Instructions for the model (optional)" aria-label="System prompt" />
+            ) : <PromptCode text={draft.system_prompt} empty="No system prompt." label="System prompt" />}
           </Card>
           <Card title="User message template" subtitle="Sent after the few-shot examples. Use {{input}} where the sample goes.">
-            <Textarea readOnly={!editable} value={draft.user_template} onChange={(e) => set("user_template", e.target.value)}
-              className="min-h-28" placeholder="{{input}}" />
-            <div className="mt-3">
-              <div className="mb-1 text-xs font-medium text-muted">Detected variables</div>
+            {editable && view === "edit" ? (
+              <Textarea value={draft.user_template} onChange={(e) => set("user_template", e.target.value)}
+                className="min-h-28 bg-bg-elev" placeholder="{{input}}" aria-label="User message template" />
+            ) : <PromptCode text={draft.user_template} empty="Empty user template." label="User message template" />}
+            <div className="mt-4">
+              <SectionLabel>Detected variables</SectionLabel>
               {vars.length ? (
                 <div className="flex flex-wrap gap-1.5">{vars.map((v) => <Badge key={v} tone="accent" className="mono">{`{{${v}}}`}</Badge>)}</div>
-              ) : <p className="text-xs text-warn">No variables found. Without {"{{input}}"} the sample content is never sent to the model.</p>}
+              ) : <Callout tone="warn">No variables found. Without {"{{input}}"} the sample content is never sent to the model.</Callout>}
               {vars.length > 0 && !vars.some((v) => v === "input" || v === "input_data") && (
-                <p className="mt-1 text-xs text-warn">Neither {"{{input}}"} nor {"{{input_data}}"} is used. That is only correct for structured inputs whose fields you reference directly.</p>
+                <Callout tone="warn" className="mt-2">Neither {"{{input}}"} nor {"{{input_data}}"} is used. That is only correct for structured inputs whose fields you reference directly.</Callout>
               )}
-              <details className="mt-2 text-xs text-muted">
-                <summary className="cursor-pointer">Available variables</summary>
-                <ul className="mt-1 space-y-0.5 pl-1">{BUILTIN_VARIABLES.map((b) => (
-                  <li key={b.name}><code className="mono">{`{{${b.name}}}`}</code>: {b.help}</li>))}
+              <details className="mt-3 text-xs text-muted">
+                <summary className="cursor-pointer hover:text-text">Available variables</summary>
+                <ul className="mt-1.5 space-y-1 pl-1">{BUILTIN_VARIABLES.map((b) => (
+                  <li key={b.name}><code className="mono rounded-[4px] bg-accent-soft px-[3px] text-accent">{`{{${b.name}}}`}</code>: {b.help}</li>))}
                 </ul>
               </details>
             </div>
@@ -183,7 +192,7 @@ export function VersionPanel({ projectId, template, version, templates, counts, 
       )}
       {tab === "compare" && (
         templates.flatMap((t) => t.versions).length < 2
-          ? <p className="text-sm text-muted">Create a second version to compare.</p>
+          ? <Empty title="Nothing to compare yet">Create a second version to compare.</Empty>
           : <VersionDiff templates={templates} current={version} />
       )}
       {tab === "usage" && <VersionUsagePanel versionId={version.id} canEdit={canEdit} />}

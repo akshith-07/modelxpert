@@ -6,10 +6,13 @@ import { useMemo, useState } from "react";
 import { can, useProject } from "@/components/project-context";
 import { ConnectProviderModal } from "@/components/providers/connect-modal";
 import { ProviderCard } from "@/components/providers/provider-card";
+import { ProviderLogo } from "@/components/providers/provider-logo";
 import { CatalogEntry, ModelUsage, ProviderRow, UsageResponse, WINDOWS } from "@/components/providers/types";
-import { Badge, Button, Empty, ErrorBox, PageHeader, Select, Spinner, Stat } from "@/components/ui";
+import { Badge, Callout, Card, Empty, ErrorBox, IconTile, KpiCard, PageHeader, Segmented, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
 import { num, pct, usd } from "@/lib/format";
+
+const SHORT_WINDOW: Record<string, string> = { "24": "24h", "168": "7d", "720": "30d", "": "All time" };
 
 export default function ProvidersPage() {
   const { me } = useProject();
@@ -53,60 +56,28 @@ export default function ProvidersPage() {
       <PageHeader title="Model providers"
         description="Connect any model provider, register its models with capabilities and prices, and watch real usage and health from recorded traces. Keys are stored encrypted and never shown again."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-muted">Usage window</span>
-            <Select className="w-40" value={win} onChange={setWin} options={WINDOWS} />
+            <Segmented label="Usage window" value={win} onChange={setWin}
+              options={WINDOWS.map((w) => ({ value: w.value, label: SHORT_WINDOW[w.value] ?? w.label, title: w.label }))} />
           </div>
         } />
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Connected providers" value={providers.data ? num(list.length) : "—"}
-          hint={providers.data ? `${list.filter((p) => p.enabled).length} enabled` : undefined} />
-        <Stat label="Registered models" value={usage.data ? num(totals.models) : "—"} hint={usage.data ? `${totals.enabledModels} enabled` : undefined} />
-        <Stat label={`Requests · ${windowLabel.toLowerCase()}`} value={usage.data ? num(totals.requests) : "—"}
-          hint={usage.data ? (totals.requests ? `${pct(totals.errors / totals.requests)} errored` : "no data yet") : undefined} />
-        <Stat label="Known cost" value={usage.data ? (totals.requests ? usd(totals.cost) : "—") : "—"}
-          hint={usage.data && totals.unpriced ? `${num(totals.unpriced)} requests have no recorded price` : undefined} />
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard label="Connected providers" value={providers.data ? num(list.length) : "—"}
+          foot={providers.data ? `${list.filter((p) => p.enabled).length} enabled` : undefined} />
+        <KpiCard label="Registered models" value={usage.data ? num(totals.models) : "—"} foot={usage.data ? `${totals.enabledModels} enabled` : undefined} />
+        <KpiCard label={`Requests · ${windowLabel.toLowerCase()}`} value={usage.data ? num(totals.requests) : "—"}
+          foot={usage.data ? (totals.requests ? `${pct(totals.errors / totals.requests)} errored` : "no data yet") : undefined} />
+        <KpiCard label="Known cost" value={usage.data ? (totals.requests ? usd(totals.cost) : "—") : "—"}
+          delta={usage.data && totals.unpriced ? `${num(totals.unpriced)} requests have no recorded price` : undefined} deltaTone="warn" />
       </div>
 
       <section className="mb-8">
-        <h2 className="mb-1 text-sm font-semibold">Provider catalog</h2>
-        <p className="mb-3 text-xs text-muted">Pick a provider to connect. You can connect the same provider more than once, e.g. separate keys per team.</p>
-        {catalog.isLoading ? <Spinner /> : catalog.error ? <ErrorBox error={catalog.error} /> : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {cat.map((c) => {
-              const n = connectedKinds.get(c.kind) ?? 0;
-              return (
-                <div key={c.kind} className="flex items-center justify-between gap-3 rounded-xl border bg-panel p-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-sm font-semibold text-accent">
-                      {c.label.slice(0, 1)}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-medium">{c.label}</div>
-                      <div className="flex flex-wrap items-center gap-1 text-[11px] text-muted">
-                        {c.needs_key ? "API key" : "No key needed"}
-                        {n > 0 && <Badge tone="good">{n} connected</Badge>}
-                      </div>
-                    </div>
-                  </div>
-                  <Button size="sm" variant={n ? "secondary" : "primary"} disabled={!isAdmin} onClick={() => setConnect(c)}
-                    title={isAdmin ? undefined : "Only admins can connect providers"}>
-                    <Plus className="h-3.5 w-3.5" />Connect
-                  </Button>
-                </div>
-              );
-            })}
-          </div>
-        )}
-        {!isAdmin && me && <p className="mt-2 text-xs text-muted">You are a {me.role}. Only admins can connect providers or change models.</p>}
-      </section>
-
-      <section>
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold">Connected providers</h2>
-            <p className="text-xs text-muted">
+            <h2 className="text-[14.5px] font-semibold tracking-tight">Connected providers</h2>
+            <p className="mt-0.5 text-[12.5px] text-muted">
               Health uses model and system errors from traces in the selected window; evaluation failures do not count against a provider.
             </p>
           </div>
@@ -115,7 +86,7 @@ export default function ProvidersPage() {
         <ErrorBox error={usage.error} />
         {providers.isLoading ? <Spinner /> : providers.error ? <ErrorBox error={providers.error} /> : !list.length ? (
           <Empty title="No providers connected yet">
-            {isAdmin ? "Connect a provider from the catalog above, register its models, then build AI configurations from them."
+            {isAdmin ? "Connect a provider from the catalog below, register its models, then build AI configurations from them."
               : "An admin needs to connect a provider before models can be used."}
           </Empty>
         ) : (
@@ -124,6 +95,14 @@ export default function ProvidersPage() {
               <ProviderCard key={p.id} provider={p} usage={usageByProvider.get(p.id)} modelUsage={usageByModel}
                 catalog={cat} role={me?.role} windowHours={windowHours} windowLabel={windowLabel} />
             ))}
+            {isAdmin && cat.length > 0 && (
+              <button type="button" onClick={() => document.getElementById("provider-catalog")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                className="flex w-full flex-col items-center justify-center gap-1.5 rounded-[14px] border border-dashed border-border-strong px-5 py-6 text-center transition hover:border-accent hover:bg-accent-soft">
+                <IconTile icon={Plus} size="lg" />
+                <span className="text-[13.5px] font-semibold">Connect a provider</span>
+                <span className="text-[12.5px] text-muted">{cat.length} provider{cat.length === 1 ? "" : "s"} in the catalog below</span>
+              </button>
+            )}
           </div>
         )}
         {usage.data?.notes?.length ? (
@@ -132,6 +111,34 @@ export default function ProvidersPage() {
           </ul>
         ) : null}
       </section>
+
+      <div id="provider-catalog" className="scroll-mt-6">
+        <Card title="Provider catalog" subtitle="Pick a provider to connect. You can connect the same provider more than once, e.g. separate keys per team.">
+          {catalog.isLoading ? <Spinner /> : catalog.error ? <ErrorBox error={catalog.error} /> : (
+            <div className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))]">
+              {cat.map((c) => {
+                const n = connectedKinds.get(c.kind) ?? 0;
+                return (
+                  <button key={c.kind} type="button" disabled={!isAdmin} onClick={() => setConnect(c)}
+                    title={isAdmin ? `Connect ${c.label}` : "Only admins can connect providers"}
+                    className="group flex min-w-0 items-center gap-2.5 rounded-[12px] border border-dashed border-border-strong bg-transparent px-3 py-3 text-left transition enabled:hover:border-solid enabled:hover:border-accent enabled:hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-60">
+                    <ProviderLogo kind={c.kind} label={c.label} size="sm" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-semibold">{c.label}</span>
+                      <span className="flex flex-wrap items-center gap-1 text-[11px] text-muted">
+                        {c.needs_key ? "API key" : "No key needed"}
+                        {n > 0 && <Badge tone="good" className="h-[18px] px-1.5 text-[10.5px]">{n} connected</Badge>}
+                      </span>
+                    </span>
+                    {isAdmin && <Plus className="h-4 w-4 flex-none text-muted transition group-hover:text-accent" aria-hidden="true" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {!isAdmin && me && <Callout tone="info" className="mt-3">You are a {me.role}. Only admins can connect providers or change models.</Callout>}
+        </Card>
+      </div>
 
       <ConnectProviderModal open={!!connect} onClose={() => setConnect(null)} entry={connect ?? undefined} catalog={cat} />
     </div>
