@@ -1,28 +1,33 @@
 "use client";
 
-import { AlertTriangle, ArrowUpRight, CheckCircle2, CircleDot, FileText, GitBranch, Power, RefreshCw, RotateCcw, ShieldOff, ShieldAlert, UserCog, XCircle } from "lucide-react";
 import { Badge, Empty, cn } from "@/components/ui";
 import { ago } from "@/lib/format";
 import type { DeploymentEvent } from "./types";
 
-const META: Record<string, { label: string; icon: typeof CircleDot; tone: string }> = {
-  request: { label: "Release requested", icon: FileText, tone: "text-muted" },
-  approve: { label: "Release approved", icon: CheckCircle2, tone: "text-good" },
-  reject: { label: "Release rejected", icon: XCircle, tone: "text-bad" },
-  rollout: { label: "Routing changed", icon: GitBranch, tone: "text-info" },
-  advance: { label: "Rollout advanced", icon: ArrowUpRight, tone: "text-info" },
-  promote: { label: "Candidate promoted to stable", icon: CheckCircle2, tone: "text-good" },
-  rollback: { label: "Rolled back", icon: RotateCcw, tone: "text-warn" },
-  kill_switch_on: { label: "Kill switch on", icon: ShieldAlert, tone: "text-bad" },
-  kill_switch_off: { label: "Kill switch off", icon: ShieldOff, tone: "text-good" },
-  enable: { label: "Project enabled", icon: Power, tone: "text-good" },
-  disable: { label: "Project disabled", icon: Power, tone: "text-bad" },
-  override_set: { label: "Identity override set", icon: UserCog, tone: "text-info" },
-  override_removed: { label: "Identity override removed", icon: UserCog, tone: "text-muted" },
-  live_experiment_linked: { label: "Live experiment linked", icon: GitBranch, tone: "text-accent" },
-  live_experiment_unlinked: { label: "Live experiment unlinked", icon: GitBranch, tone: "text-muted" },
-  sync: { label: "Pushed to Flagsmith", icon: RefreshCw, tone: "text-muted" },
-  sync_failed: { label: "Flagsmith update failed", icon: AlertTriangle, tone: "text-bad" },
+type Dot = "good" | "bad" | "warn" | "info" | "accent" | "muted";
+
+const META: Record<string, { label: string; tone: Dot }> = {
+  request: { label: "Release requested", tone: "muted" },
+  approve: { label: "Release approved", tone: "good" },
+  reject: { label: "Release rejected", tone: "bad" },
+  rollout: { label: "Routing changed", tone: "info" },
+  advance: { label: "Rollout advanced", tone: "info" },
+  promote: { label: "Candidate promoted to stable", tone: "good" },
+  rollback: { label: "Rolled back", tone: "warn" },
+  kill_switch_on: { label: "Kill switch on", tone: "bad" },
+  kill_switch_off: { label: "Kill switch off", tone: "good" },
+  enable: { label: "Project enabled", tone: "good" },
+  disable: { label: "Project disabled", tone: "bad" },
+  override_set: { label: "Identity override set", tone: "info" },
+  override_removed: { label: "Identity override removed", tone: "muted" },
+  live_experiment_linked: { label: "Live experiment linked", tone: "accent" },
+  live_experiment_unlinked: { label: "Live experiment unlinked", tone: "muted" },
+  sync: { label: "Pushed to Flagsmith", tone: "muted" },
+  sync_failed: { label: "Flagsmith update failed", tone: "bad" },
+};
+
+const DOT: Record<Dot, string> = {
+  good: "border-good", bad: "border-bad", warn: "border-warn", info: "border-info", accent: "border-accent", muted: "border-muted",
 };
 
 function describe(e: DeploymentEvent, names: Record<string, string>): string[] {
@@ -71,21 +76,18 @@ function describe(e: DeploymentEvent, names: Record<string, string>): string[] {
 export function History({ items, names }: { items: DeploymentEvent[]; names: Record<string, string> }) {
   if (!items.length) return <Empty title="No deployment history yet">Release requests, approvals, rollouts and rollbacks appear here.</Empty>;
   return (
-    <ol className="relative space-y-4 border-l pl-5">
+    <ol className="relative pl-[22px] before:absolute before:top-1.5 before:bottom-1.5 before:left-[7px] before:w-0.5 before:rounded-full before:bg-border">
       {items.map((e) => {
-        const m = META[e.action] ?? { label: e.action.replaceAll("_", " "), icon: CircleDot, tone: "text-muted" };
-        const Icon = m.icon;
+        const m = META[e.action] ?? { label: e.action.replaceAll("_", " "), tone: "muted" as Dot };
         return (
-          <li key={e.id} className="relative">
-            <span className={cn("absolute -left-[29px] top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-panel", m.tone)}>
-              <Icon className="h-4 w-4" />
-            </span>
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="font-medium">{m.label}</span>
+          <li key={e.id} className="relative pb-[18px] last:pb-0">
+            <span aria-hidden className={cn("absolute top-[5px] -left-[19px] h-2.5 w-2.5 rounded-full border-2 bg-panel", DOT[m.tone])} />
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <b className="text-[13.5px] font-semibold">{m.label}</b>
               {e.details?.release_id && <Badge className="mono">{e.details.release_id}</Badge>}
-              <span className="text-xs text-muted">{e.actor_name ?? (e.actor_id ? "unknown user" : "system")} · {ago(e.created_at)}</span>
             </div>
-            {describe(e, names).map((line, i) => <div key={i} className="mt-0.5 break-words text-xs text-muted">{line}</div>)}
+            <div className="mt-0.5 text-xs text-muted">{e.actor_name ?? (e.actor_id ? "unknown user" : "system")} · {ago(e.created_at)}</div>
+            {describe(e, names).map((line, i) => <div key={i} className="mt-0.5 break-words text-[12.5px] text-muted">{line}</div>)}
           </li>
         );
       })}

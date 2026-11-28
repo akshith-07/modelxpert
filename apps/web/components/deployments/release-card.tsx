@@ -5,7 +5,7 @@ import { CheckCircle2, ChevronDown, ChevronRight, ShieldAlert, XCircle } from "l
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Badge, Button, Field, Modal, StatusBadge, Textarea } from "@/components/ui";
+import { Badge, Button, Callout, Field, Modal, SectionLabel, StatusBadge, Textarea, cn } from "@/components/ui";
 import { ApiError, post } from "@/lib/api";
 import { ago, ms, pct, signedPct, usd } from "@/lib/format";
 import { List } from "./parts";
@@ -40,8 +40,8 @@ function Metrics({ cand, ctrl, candKey, ctrlKey }: { cand: VariantMetrics; ctrl:
   if (!cand && !ctrl) return <p className="text-xs text-muted">No trace metrics in the snapshot.</p>;
   return (
     <table className="w-full text-xs">
-      <thead><tr className="text-left text-muted"><th className="pb-1 font-medium">ModelXpert traces</th>
-        <th className="pb-1 font-medium mono">{candKey ?? "candidate"}</th><th className="pb-1 font-medium mono">{ctrlKey ?? "control"}</th></tr></thead>
+      <thead><tr className="text-left text-[11px] uppercase tracking-[0.04em] text-muted"><th className="pb-1.5 font-medium">ModelXpert traces</th>
+        <th className="pb-1.5 font-medium normal-case tracking-normal mono">{candKey ?? "candidate"}</th><th className="pb-1.5 font-medium normal-case tracking-normal mono">{ctrlKey ?? "control"}</th></tr></thead>
       <tbody>
         <MetricRow label="Inputs" cand={cand?.n} ctrl={ctrl?.n} fmt={(v) => (v == null ? "—" : String(v))} />
         <MetricRow label="Success rate" cand={cand?.success_rate} ctrl={ctrl?.success_rate} fmt={(v) => pct(v)} />
@@ -58,10 +58,9 @@ export function EvidencePanel({ r }: { r: Release }) {
   const ev = r.evidence ?? ({} as Release["evidence"]);
   if (!ev.experiment) {
     return (
-      <div className="rounded-lg border border-warn/40 bg-warn-soft p-3 text-xs text-warn">
-        No experiment evidence is attached. Approval requires an explicit justification.
-        {ev.request_note && <div className="mt-1 text-text">Requester note: {ev.request_note}</div>}
-      </div>
+      <Callout tone="warn" title="No experiment evidence is attached. Approval requires an explicit justification.">
+        {ev.request_note && <span className="text-text">Requester note: {ev.request_note}</span>}
+      </Callout>
     );
   }
   const d = ev.decision;
@@ -78,16 +77,16 @@ export function EvidencePanel({ r }: { r: Release }) {
         <span className="text-muted">snapshot {ago(ev.captured_at)}{ev.results_at ? ` · Flagsmith results ${ago(ev.results_at)}` : " · Flagsmith results never refreshed"}</span>
       </div>
       {d && (
-        <div className="rounded-lg border p-3">
-          <div className="flex items-center gap-2 text-sm font-medium">
-            <Badge tone={tone}>{d.recommendation.replaceAll("_", " ")}</Badge>{d.label}
+        <div className="rounded-[12px] border bg-panel p-3.5">
+          <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
+            <Badge tone={tone} dot>{d.recommendation.replaceAll("_", " ")}</Badge>{d.label}
           </div>
           <div className="mt-1"><List items={d.reasons} tone="muted" /></div>
         </div>
       )}
       <div className="grid gap-3 md:grid-cols-2">
-        <div className="rounded-lg border p-3">
-          <div className="mb-1 text-xs font-medium">Primary metric (Flagsmith)</div>
+        <div className="rounded-[12px] border bg-panel p-3.5">
+          <SectionLabel>Primary metric (Flagsmith)</SectionLabel>
           {inf ? (
             <div className="grid grid-cols-2 gap-1 text-xs">
               <span className="text-muted">Chance to beat control</span><span className="mono">{pct(inf.chance_to_win)}</span>
@@ -101,24 +100,46 @@ export function EvidencePanel({ r }: { r: Release }) {
           </div>
           {ev.flagsmith?.srm_p_value != null && <div className="text-xs text-muted">Sample-ratio p = {ev.flagsmith.srm_p_value.toFixed(4)}</div>}
         </div>
-        <div className="rounded-lg border p-3">
+        <div className="rounded-[12px] border bg-panel p-3.5">
           <Metrics cand={ev.metrics?.candidate ?? null} ctrl={ev.metrics?.control ?? null} candKey={ev.variant?.key} ctrlKey={ev.control?.key} />
         </div>
       </div>
       {(ev.integrity_issues?.length ?? 0) > 0 && (
-        <div className="rounded-lg border border-bad/30 bg-bad-soft p-3">
-          <div className="mb-1 flex items-center gap-1 text-xs font-medium text-bad"><ShieldAlert className="h-3.5 w-3.5" /> Integrity issues (block approval without an override)</div>
+        <Callout tone="bad" icon={ShieldAlert} title="Integrity issues (block approval without an override)">
           <List items={ev.integrity_issues} tone="bad" />
-        </div>
+        </Callout>
       )}
       {(ev.guardrail_violations?.length ?? 0) > 0 && (
-        <div className="rounded-lg border border-warn/30 bg-warn-soft p-3">
-          <div className="mb-1 text-xs font-medium text-warn">Guardrails</div>
+        <Callout tone="warn" title="Guardrails">
           <List items={ev.guardrail_violations} tone="warn" />
-        </div>
+        </Callout>
       )}
       <List items={ev.warnings} tone="warn" />
       {ev.request_note && <p className="text-xs text-muted">Requester note: {ev.request_note}</p>}
+    </div>
+  );
+}
+
+/** Headline evidence from the frozen snapshot (prototype "evidence" tiles). Values are "—" when the snapshot lacks them. */
+function EvidenceTiles({ r }: { r: Release }) {
+  const ev = r.evidence;
+  const inf = ev?.flagsmith?.primary_inference;
+  const cand = ev?.metrics?.candidate, ctrl = ev?.metrics?.control;
+  const issues = ev?.integrity_issues?.length ?? 0;
+  const chance = inf?.chance_to_win;
+  const tiles = [
+    { label: "Chance to beat control", value: pct(chance), cls: chance != null && chance >= 0.95 ? "text-good" : undefined },
+    { label: `Success rate · ${ev?.variant?.key ?? "candidate"} vs ${ev?.control?.key ?? "control"}`, value: `${pct(cand?.success_rate)} vs ${pct(ctrl?.success_rate)}` },
+    { label: "Integrity issues", value: String(issues), cls: issues > 0 ? "text-bad" : undefined },
+  ];
+  return (
+    <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+      {tiles.map((t) => (
+        <div key={t.label} className="min-w-0 rounded-[10px] border bg-panel px-3 py-2.5">
+          <small className="block text-[11.5px] text-muted">{t.label}</small>
+          <b className={cn("tabular block truncate text-[15px] font-semibold", t.cls)}>{t.value}</b>
+        </div>
+      ))}
     </div>
   );
 }
@@ -154,29 +175,32 @@ export function ReleaseCard({ r, projectId, isAdmin, defaultOpen }: { r: Release
   });
 
   return (
-    <div className="rounded-lg border">
-      <button onClick={() => setOpen(!open)} className="flex w-full flex-wrap items-center gap-2 px-3 py-2.5 text-left hover:bg-panel-2">
+    <div className="rounded-[12px] border bg-panel-2 transition-colors hover:border-border-strong">
+      <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full flex-wrap items-center gap-2 rounded-[12px] px-3.5 pt-3 pb-1 text-left">
         {open ? <ChevronDown className="h-4 w-4 text-muted" /> : <ChevronRight className="h-4 w-4 text-muted" />}
-        <span className="text-sm font-medium">{r.config?.name ?? r.config_id}</span>
+        <b className="text-[13.5px] font-semibold">{r.config?.name ?? r.config_id}</b>
         <Badge tone="accent">{planLabel(r)}</Badge>
         <StatusBadge status={r.status} />
         {!r.experiment_id && <Badge tone="warn">no evidence</Badge>}
         {(r.evidence?.integrity_issues?.length ?? 0) > 0 && <Badge tone="bad">{r.evidence.integrity_issues.length} integrity issue(s)</Badge>}
         <span className="ml-auto text-xs text-muted">requested by {r.requested_by_name ?? "unknown"} · {ago(r.created_at)}</span>
       </button>
+      <div className="px-3.5 pb-3.5">
+        {r.evidence?.experiment && (
+          <div className="mt-0.5 pl-6 text-[12.5px] text-muted">From experiment <Link className="text-info hover:underline" href={`/experiments/${r.evidence.experiment.id}`}>{r.evidence.experiment.name}</Link></div>
+        )}
+        {r.experiment_id && <EvidenceTiles r={r} />}
+      </div>
       {open && (
-        <div className="space-y-3 border-t p-3">
+        <div className="space-y-3 border-t p-3.5">
           <EvidencePanel r={r} />
           {r.status !== "pending" && (
-            <div className="rounded-lg bg-panel-2 p-3 text-xs">
-              <div className="flex items-center gap-1 font-medium">
-                {r.status === "approved" ? <CheckCircle2 className="h-3.5 w-3.5 text-good" /> : <XCircle className="h-3.5 w-3.5 text-bad" />}
-                {r.status === "approved" ? "Approved" : "Rejected"} by {r.decided_by_name ?? "unknown"} {ago(r.decided_at)}
-              </div>
-              {r.decision_note && <div className="mt-1">Note: {r.decision_note}</div>}
+            <Callout tone={r.status === "approved" ? "good" : "bad"} icon={r.status === "approved" ? CheckCircle2 : XCircle}
+              title={`${r.status === "approved" ? "Approved" : "Rejected"} by ${r.decided_by_name ?? "unknown"} ${ago(r.decided_at)}`}>
+              {r.decision_note && <div className="text-text">Note: {r.decision_note}</div>}
               {r.evidence?.approval?.override && <div className="mt-1 text-warn">Override: {r.evidence.approval.override_note}</div>}
               {r.evidence?.approval?.self_approved && <div className="mt-1 text-muted">Approved by the requester.</div>}
-            </div>
+            </Callout>
           )}
           {r.status === "pending" && (
             isAdmin ? (
@@ -195,12 +219,12 @@ export function ReleaseCard({ r, projectId, isAdmin, defaultOpen }: { r: Release
           to the deployment history and audit log. Nothing is promoted to stable automatically after this step.
         </p>
         {(blocked ?? r.evidence?.integrity_issues ?? []).length > 0 && (
-          <div className="mb-3 rounded-lg border border-bad/30 bg-bad-soft p-3"><List items={blocked ?? r.evidence.integrity_issues} tone="bad" /></div>
+          <Callout tone="bad" icon={ShieldAlert} className="mb-3"><List items={blocked ?? r.evidence.integrity_issues} tone="bad" /></Callout>
         )}
-        {!r.experiment_id && <div className="mb-3 rounded-lg border border-warn/30 bg-warn-soft p-3 text-xs text-warn">No experiment evidence is attached to this release.</div>}
+        {!r.experiment_id && <Callout tone="warn" className="mb-3">No experiment evidence is attached to this release.</Callout>}
         <Field label="Approval note (optional)"><Textarea value={note} onChange={(x) => setNote(x.target.value)} className="min-h-16 font-sans text-sm" /></Field>
         {needsOverride && (
-          <div className="mt-3 rounded-lg border p-3">
+          <div className="mt-3 rounded-[12px] border bg-panel-2 p-3.5">
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-1" checked={override} onChange={(x) => setOverride(x.target.checked)} />
               <span>I have reviewed the issues above and approve this release anyway.</span>

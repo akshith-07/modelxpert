@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Copy, KeyRound, Send } from "lucide-react";
+import { ArrowRight, Copy, KeyRound, Send } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -9,7 +9,7 @@ import { GATEWAY_KEY_STORAGE, ROUTING_TONE, readSession, writeSession, type Depl
 import { ModeBadge } from "@/components/deployments/parts";
 import { useProject } from "@/components/project-context";
 import { TraceDrawer } from "@/components/trace-drawer";
-import { Badge, Button, Card, Code, Empty, ErrorBox, Field, Input, PageHeader, Spinner, StatusBadge, Table, Tabs, Td, Textarea } from "@/components/ui";
+import { Badge, Button, Card, Code, Empty, ErrorBox, Field, Input, LinkButton, PageHeader, SectionLabel, Segmented, Spinner, StatusBadge, Table, Tabs, Td, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { ago, ms, usd } from "@/lib/format";
 
@@ -57,21 +57,35 @@ export default function GatewayPage() {
     <div>
       <PageHeader title="AI Gateway"
         description="One endpoint for production traffic. Each request is routed by Flagsmith (kill switch, live experiment, rollout, overrides), runs exactly one model call with an immutable configuration, and is recorded as a trace."
-        actions={<Link href="/api-keys" className="inline-flex h-9 items-center gap-1.5 rounded-lg border bg-panel px-3.5 text-sm font-medium hover:bg-panel-2"><KeyRound className="h-4 w-4" /> API keys</Link>} />
+        actions={<LinkButton href="/api-keys" variant="secondary"><KeyRound className="h-4 w-4" /> API keys</LinkButton>} />
 
-      <div className="mb-4 grid gap-4 lg:grid-cols-5">
-        <div className="lg:col-span-3"><Docs base={base} slug={project.slug} /></div>
-        <div className="lg:col-span-2 space-y-4">
-          <Card title="Current routing" subtitle="What the gateway serves for this project right now.">
-            {view.isLoading ? <Spinner /> : view.error ? <ErrorBox error={view.error} /> : (
-              <div className="space-y-2 text-sm">
-                <div className="flex items-center gap-2"><ModeBadge mode={view.data!.effective.mode} /><span className="text-xs text-muted">{view.data!.effective.summary}</span></div>
-                <div className="text-xs"><span className="text-muted">Stable:</span> {view.data!.stable?.name ?? "none"}</div>
-                <div className="text-xs"><span className="text-muted">Candidate:</span> {view.data!.candidate?.name ?? "none"}</div>
-                <Link className="text-xs text-accent hover:underline" href="/deployments">Open Deployment Center</Link>
-              </div>
-            )}
-          </Card>
+      <section className="mb-4 rounded-[20px] border p-6 shadow-card"
+        style={{ background: "linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, var(--panel)), var(--panel) 55%)" }}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <SectionLabel className="mb-1">Current routing</SectionLabel>
+            <p className="text-[12.5px] text-muted">What the gateway serves for this project right now.</p>
+          </div>
+          <LinkButton href="/deployments" variant="secondary" className="h-[30px] px-2.5 text-[12.5px]">Open Deployment Center <ArrowRight className="h-3.5 w-3.5" /></LinkButton>
+        </div>
+        {view.isLoading ? <Spinner /> : view.error ? <div className="mt-3"><ErrorBox error={view.error} /></div> : (
+          <>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <ModeBadge mode={view.data!.effective.mode} />
+              <span className="text-[13.5px] text-text-2">{view.data!.effective.summary}</span>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] text-muted">
+              <span>Stable <b className="font-medium text-text-2">{view.data!.stable?.name ?? "none"}</b></span>
+              <span>Candidate <b className="font-medium text-text-2">{view.data!.candidate?.name ?? "none"}</b></span>
+              <span className="min-w-0">Endpoint <b className="mono font-medium break-all text-text-2">POST {base}/execute</b></span>
+            </div>
+          </>
+        )}
+      </section>
+
+      <div className="mb-4 grid gap-4 xl:grid-cols-5">
+        <div className="min-w-0 xl:col-span-3"><Docs base={base} slug={project.slug} /></div>
+        <div className="min-w-0 xl:col-span-2">
           <Console projectId={project.id} onTrace={setTrace} onDone={() => { calls.refetch(); events.refetch(); }} />
         </div>
       </div>
@@ -80,22 +94,25 @@ export default function GatewayPage() {
       {tab === "requests" && (calls.isLoading ? <Spinner /> : calls.error ? <ErrorBox error={calls.error} /> : !calls.data?.length ? (
         <Empty title="No gateway requests yet">Create an API key and send a request with the test console or from your application.</Empty>
       ) : (
-        <Table head={["When", "Identity", "Routing", "Configuration", "Status", "Latency", "Cost", "Events", "Key"]}>
+        <Table head={["Request", "When", "Identity", "Routing", "Configuration", "Status", "Latency", "Cost", "Events", "Key"]}>
           {calls.data.map((c) => (
-            <tr key={c.request_id} className="cursor-pointer hover:bg-panel-2" onClick={() => setTrace(c.request_id)}>
+            <tr key={c.request_id} className="cursor-pointer" onClick={() => setTrace(c.request_id)}>
+              <Td className="mono max-w-36 truncate text-xs text-accent">{c.request_id}</Td>
               <Td className="whitespace-nowrap text-xs text-muted">{ago(c.created_at)}</Td>
               <Td className="mono max-w-40 truncate text-xs">{c.identity}</Td>
               <Td>
-                <Badge tone={ROUTING_TONE[c.routing ?? ""] ?? "neutral"}>{(c.routing ?? "—").replaceAll("_", " ")}</Badge>
-                {c.variant && <span className="ml-1 mono text-[11px] text-muted">{c.variant}</span>}
-                {c.routing_details?.drift && <Badge tone="warn" className="ml-1">drift</Badge>}
+                <div className="flex flex-wrap items-center gap-1">
+                  <Badge tone={ROUTING_TONE[c.routing ?? ""] ?? "neutral"} dot>{(c.routing ?? "—").replaceAll("_", " ")}</Badge>
+                  {c.variant && <Badge className="mono">{c.variant}</Badge>}
+                  {c.routing_details?.drift && <Badge tone="warn">drift</Badge>}
+                </div>
               </Td>
-              <Td className="text-xs">{c.configuration_name ?? c.configuration_id}<div className="text-muted">{c.model}</div></Td>
+              <Td className="text-xs"><span className="font-medium">{c.configuration_name ?? c.configuration_id}</span><div className="mono text-[11px] text-muted">{c.model}</div></Td>
               <Td><StatusBadge status={c.status} /></Td>
               <Td className="mono text-xs">{ms(c.latency_ms)}</Td>
               <Td className="mono text-xs">{usd(c.cost_usd, 6)}</Td>
               <Td><StatusBadge status={c.events_status === "none" ? null : c.events_status} /></Td>
-              <Td className="text-xs text-muted">{c.api_key ? `${c.api_key.name}` : "—"}</Td>
+              <Td className="text-xs whitespace-nowrap text-muted">{c.api_key ? <>{c.api_key.name} <span className="mono">{c.api_key.prefix}…</span></> : "—"}</Td>
             </tr>
           ))}
         </Table>
@@ -171,13 +188,16 @@ httpx.post(f"{BASE}/events", headers=HEADERS, json={
 }`;
   const code = lang === "curl" ? curl : lang === "python" ? python : response;
   return (
-    <Card title="Endpoint" subtitle={<span className="mono">{base}/execute · {base}/events</span>}
-      actions={<Button size="sm" variant="ghost" onClick={() => copy(code)}><Copy className="h-3.5 w-3.5" /> Copy</Button>}>
-      <Tabs value={lang} onChange={setLang} tabs={[{ value: "curl", label: "curl" }, { value: "python", label: "Python" }, { value: "response", label: "Response" }]} />
+    <Card title="Endpoint" subtitle={<span className="mono break-all">{base}/execute · {base}/events</span>}
+      actions={<>
+        <Segmented label="Code example" size="sm" value={lang} onChange={setLang}
+          options={[{ value: "curl", label: "curl" }, { value: "python", label: "Python" }, { value: "response", label: "Response" }]} />
+        <Button size="sm" variant="ghost" onClick={() => copy(code)}><Copy className="h-3.5 w-3.5" /> Copy</Button>
+      </>}>
       <Code className="max-h-96 overflow-y-auto">{code}</Code>
       <div className="mt-4 grid gap-3 text-xs md:grid-cols-2">
-        <div>
-          <div className="mb-1 font-medium">Routing order</div>
+        <div className="rounded-[12px] border bg-panel-2 p-3.5">
+          <SectionLabel>Routing order</SectionLabel>
           <ol className="list-decimal space-y-0.5 pl-4 text-muted">
             <li>Project disabled in Flagsmith: HTTP 503, no model call.</li>
             <li>Kill switch on: stable configuration.</li>
@@ -186,8 +206,8 @@ httpx.post(f"{BASE}/events", headers=HEADERS, json={
             <li>Flagsmith unreachable: stable configuration, recorded as <span className="mono">last_known_good</span>. No experiment assignment is invented.</li>
           </ol>
         </div>
-        <div>
-          <div className="mb-1 font-medium">Request rules</div>
+        <div className="rounded-[12px] border bg-panel-2 p-3.5">
+          <SectionLabel>Request rules</SectionLabel>
           <ul className="list-disc space-y-0.5 pl-4 text-muted">
             <li><span className="mono">identity</span> is required: Flagsmith assigns consistently per identity.</li>
             <li><span className="mono">Idempotency-Key</span> returns the stored result for repeats; reuse with a different body is HTTP 409. Failed requests are not cached.</li>
@@ -278,17 +298,24 @@ function Console({ projectId, onTrace, onDone }: { projectId: string; onTrace: (
               {result.body?.request_id && <button className="mono text-accent hover:underline" onClick={() => onTrace(result.body.request_id)}>{result.body.request_id}</button>}
             </div>
             {ok && result.body?.usage && (
-              <div className="grid grid-cols-2 gap-1 rounded-lg bg-panel-2 p-2 text-xs sm:grid-cols-4">
-                <span>Model <span className="block mono text-muted">{result.body.model}</span></span>
-                <span>Latency <span className="block mono text-muted">{ms(result.body.usage.latency_ms)}</span></span>
-                <span>Tokens <span className="block mono text-muted">{result.body.usage.input_tokens ?? "—"} / {result.body.usage.output_tokens ?? "—"}</span></span>
-                <span>Cost <span className="block mono text-muted">{usd(result.body.usage.estimated_cost_usd, 6)}</span></span>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  ["Model", result.body.model ?? "—"],
+                  ["Latency", ms(result.body.usage.latency_ms)],
+                  ["Tokens", `${result.body.usage.input_tokens ?? "—"} / ${result.body.usage.output_tokens ?? "—"}`],
+                  ["Cost", usd(result.body.usage.estimated_cost_usd, 6)],
+                ].map(([k, val]) => (
+                  <div key={k} className="min-w-0 rounded-[10px] border bg-panel-2 px-3 py-2">
+                    <small className="block text-[11.5px] text-muted">{k}</small>
+                    <b className="mono block truncate text-[13px] font-medium" title={String(val)}>{val}</b>
+                  </div>
+                ))}
               </div>
             )}
             <Code className="max-h-72 overflow-y-auto">{JSON.stringify(result.body, null, 2)}</Code>
             {result.body?.request_id && (
-              <div className="rounded-lg border p-2">
-                <div className="mb-2 text-xs font-medium">Report an outcome for this request</div>
+              <div className="rounded-[12px] border bg-panel-2 p-3.5">
+                <SectionLabel>Report an outcome for this request</SectionLabel>
                 <div className="flex flex-wrap gap-2">
                   <Input className="w-40" value={eventName} onChange={(x) => setEventName(x.target.value)} aria-label="Event name" />
                   <Input className="w-24" placeholder="value" value={eventValue} onChange={(x) => setEventValue(x.target.value)} aria-label="Event value" />

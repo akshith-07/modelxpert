@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Button, ErrorBox, Field, Input, Modal, Select, Spinner, Textarea } from "@/components/ui";
+import { Button, Callout, ErrorBox, Field, Input, Modal, Select, Spinner, Textarea } from "@/components/ui";
 import { api, post } from "@/lib/api";
 import type { ConfigSummary, DeploymentView } from "./types";
 
@@ -85,10 +85,10 @@ export function ReleaseForm({ open, onClose, projectId, view, initial }: {
     <Modal open={open} onClose={onClose} title="Request a release" wide>
       {experiments.isLoading || configs.isLoading ? <Spinner /> : (
         <div className="space-y-3">
-          <p className="text-sm text-muted">
+          <Callout tone="info">
             A release request snapshots the experiment evidence (decision, guardrails, sample size). It changes nothing until
             an admin approves it.{!hasStable && " This project has no stable configuration yet, so the first release must be a full release."}
-          </p>
+          </Callout>
           <Field label="Experiment evidence" hint="Pick the experiment the configuration won (or was tested) in. Releases without evidence need an explicit justification from the approver.">
             <Select value={experimentId} onChange={(v) => { setExperimentId(v); setConfigId(""); }} placeholder="No experiment (not recommended)"
               options={usableExperiments.map((e) => ({ value: e.id, label: `${e.name} · ${e.status}${e.mode === "live" ? " · live" : ""}` }))} />
@@ -96,7 +96,7 @@ export function ReleaseForm({ open, onClose, projectId, view, initial }: {
           <Field label="Configuration to release">
             <Select value={configId} onChange={setConfigId} placeholder="Select a configuration" options={configOptions} />
           </Field>
-          {configOptions.length === 0 && <p className="text-xs text-warn">No eligible configuration{exp ? " in this experiment" : ""} (the current stable configuration is excluded).</p>}
+          {configOptions.length === 0 && <Callout tone="warn">No eligible configuration{exp ? " in this experiment" : ""} (the current stable configuration is excluded).</Callout>}
           <Field label="Strategy"><Select value={strategy} onChange={setStrategy} options={strategies} /></Field>
           {strategy === "canary" && (
             <Field label="Candidate traffic %" hint="Between 0 and 100 (exclusive). Flagsmith assigns identities consistently.">
@@ -109,7 +109,7 @@ export function ReleaseForm({ open, onClose, projectId, view, initial }: {
             </Field>
           )}
           {strategy === "segment" && (
-            <div className="grid gap-2 md:grid-cols-3">
+            <div className="grid gap-3 rounded-[12px] border bg-panel-2 p-3.5 md:grid-cols-3">
               <Field label="Trait"><Input placeholder="plan" value={prop} onChange={(x) => setProp(x.target.value)} /></Field>
               <Field label="Operator"><Select value={op} onChange={setOp} options={OPERATORS.map((o) => ({ value: o, label: o.toLowerCase().replaceAll("_", " ") }))} /></Field>
               <Field label="Value"><Input placeholder="enterprise" disabled={["IS_SET", "IS_NOT_SET"].includes(op)} value={value} onChange={(x) => setValue(x.target.value)} /></Field>

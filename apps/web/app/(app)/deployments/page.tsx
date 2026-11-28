@@ -1,17 +1,17 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, ExternalLink, Plus, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, Trash2, TrendingUp } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, ExternalLink, Plus, Power, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, Trash2, TrendingUp } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { History } from "@/components/deployments/history";
-import { ConfigBlock, List, ModeBadge, ReasonModal, RoutingBar } from "@/components/deployments/parts";
+import { ConfigBlock, List, MODE_LABEL, ModeBadge, ReasonModal, RoutingBar, StageStepper, Switch } from "@/components/deployments/parts";
 import { ReleaseCard } from "@/components/deployments/release-card";
 import { ReleaseForm } from "@/components/deployments/release-form";
 import type { ConfigSummary, DeploymentEvent, DeploymentView, Release, Verify } from "@/components/deployments/types";
 import { can, useProject } from "@/components/project-context";
-import { Badge, Button, Card, Empty, ErrorBox, Field, Input, Modal, PageHeader, Select, Spinner, Stat, Tabs, Td, Table, Textarea } from "@/components/ui";
+import { Badge, Button, Callout, Card, Empty, ErrorBox, Field, IconTile, Input, KpiCard, Modal, PageHeader, SectionLabel, Segmented, Select, Spinner, Td, Table, Textarea, cn } from "@/components/ui";
 import { api, del, post } from "@/lib/api";
 import { ago } from "@/lib/format";
 
@@ -85,6 +85,12 @@ function Deployments() {
   const percentEditable = !!dep?.candidate_config_id && !ro.segment && isAdmin;
   const shownPct = pctDraft ?? dep?.candidate_pct ?? 0;
 
+  const stableKpi = eff.stable_pct == null ? "—" : `${eff.stable_pct}%`;
+  const candidateKpi = eff.candidate_pct == null ? "—" : eff.mode === "segment" ? "segment" : `${eff.candidate_pct}%`;
+  const modeMeta = MODE_LABEL[eff.mode] ?? { label: eff.mode, tone: "neutral" as const };
+  const killOn = !!dep?.kill_switch;
+  const killDisabled = killOn ? !isAdmin : !isEngineer || !dep?.stable_config_id;
+
   return (
     <div>
       <PageHeader title="Deployment Center"
@@ -100,141 +106,153 @@ function Deployments() {
         </>} />
 
       {v.last_sync && !v.last_sync.ok && (
-        <div className="mb-4"><ErrorBox error={{ message: `Last Flagsmith update failed ${ago(v.last_sync.at)}: ${v.last_sync.error}. Routing in Flagsmith may differ from what is shown. ${isAdmin ? "Use Sync to push the recorded state again." : "Ask an admin to sync."}` }} /></div>
+        <Callout tone="bad" className="mb-4" title={`Last Flagsmith update failed ${ago(v.last_sync.at)}`}>
+          {v.last_sync.error}. Routing in Flagsmith may differ from what is shown. {isAdmin ? "Use Sync to push the recorded state again." : "Ask an admin to sync."}
+        </Callout>
       )}
 
       <div className="mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Routing" value={<ModeBadge mode={eff.mode} />} hint={dep ? `status ${dep.status.replaceAll("_", " ")} · updated ${ago(dep.updated_at)}` : "no deployment yet"} />
-        <Stat label="Stable traffic" value={eff.stable_pct == null ? "—" : `${eff.stable_pct}%`} hint={v.stable?.name ?? "no stable configuration"} />
-        <Stat label="Candidate traffic" value={eff.candidate_pct == null ? "—" : eff.mode === "segment" ? "segment" : `${eff.candidate_pct}%`} hint={v.candidate?.name ?? "no candidate"} />
-        <Stat label="Pending releases" value={v.pending_releases} hint={v.pending_releases ? (isAdmin ? "waiting for your review" : "waiting for an admin") : "nothing waiting"} tone={v.pending_releases ? "warn" : undefined} />
+        <KpiCard label="Routing" value={modeMeta.label} tone={modeMeta.tone === "bad" ? "bad" : modeMeta.tone === "good" ? "good" : undefined}
+          foot={dep ? `status ${dep.status.replaceAll("_", " ")} · updated ${ago(dep.updated_at)}` : "no deployment yet"} />
+        <KpiCard label="Stable traffic" value={stableKpi} foot={v.stable?.name ?? "no stable configuration"} />
+        <KpiCard label="Candidate traffic" value={candidateKpi} foot={v.candidate?.name ?? "no candidate"} />
+        <KpiCard label="Pending releases" value={v.pending_releases} tone={v.pending_releases ? "warn" : undefined}
+          foot={v.pending_releases ? (isAdmin ? "waiting for your review" : "waiting for an admin") : "nothing waiting"} />
       </div>
 
-      <div className="mb-4 grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2" title="Production routing" subtitle={eff.summary}
-          actions={<a className="inline-flex items-center gap-1 text-xs text-accent" href={v.flagsmith_dashboard_url} target="_blank" rel="noreferrer">Flagsmith <ExternalLink className="h-3 w-3" /></a>}>
-          <RoutingBar e={eff} />
-          <div className="mt-1 flex justify-between text-xs text-muted">
-            <span><span className="mr-1 inline-block h-2 w-2 rounded-full bg-good" />stable {eff.stable_pct ?? "—"}%</span>
-            <span><span className="mr-1 inline-block h-2 w-2 rounded-full bg-info" />candidate {eff.mode === "segment" ? "by segment" : `${eff.candidate_pct ?? "—"}%`}</span>
+      <div className="mb-4 grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <Card title={<span className="flex flex-wrap items-center gap-2">Effective routing <ModeBadge mode={eff.mode} /></span>} subtitle={eff.summary}
+          actions={<>
+            <span className="mono hidden text-xs text-muted sm:inline" title="Routing flag">{v.flag_names.route}</span>
+            <a className="inline-flex items-center gap-1 text-xs text-accent hover:underline" href={v.flagsmith_dashboard_url} target="_blank" rel="noreferrer">Flagsmith <ExternalLink className="h-3 w-3" /></a>
+          </>}>
+          <RoutingBar e={eff} stableName={v.stable?.name} candidateName={v.candidate?.name} />
+          <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs text-muted">
+            <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-info" />stable <span className="mono">{eff.stable_pct ?? "—"}%</span></span>
+            <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-accent" />candidate <span className="mono">{eff.mode === "segment" ? "by segment" : `${eff.candidate_pct ?? "—"}%`}</span></span>
           </div>
+
+          {dep?.candidate_config_id && (
+            <div className="mt-5 rounded-[12px] border bg-panel-2 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <SectionLabel className="mb-0.5">Rollout{ro.strategy ? ` · ${ro.strategy}` : ""}</SectionLabel>
+                  <p className="text-[12.5px] text-muted">{ro.strategy === "gradual" ? "Gradual rollout: each stage is applied only when an admin advances it." : ro.segment ? "Segment rollout: the candidate serves identities matching the segment." : "Canary: a fixed share of identities gets the candidate."}</p>
+                </div>
+                {isAdmin && <div className="flex flex-wrap gap-2">
+                  <Button variant="secondary" size="sm" onClick={() => setConfirm({ kind: "rollback" })}><RotateCcw className="h-3.5 w-3.5" /> Roll back</Button>
+                  <Button size="sm" onClick={() => setConfirm({ kind: "promote" })}><TrendingUp className="h-3.5 w-3.5" /> Promote to stable</Button>
+                </div>}
+              </div>
+              {ro.strategy === "gradual" && ro.stages && (
+                <div className="mt-4">
+                  <StageStepper stages={ro.stages} pct={dep.candidate_pct ?? 0} />
+                  <div className="mt-4 flex flex-wrap items-center gap-3">
+                    {isAdmin && ro.next_stage != null && (
+                      <Button size="sm" onClick={() => setConfirm({ kind: "advance" })}><ArrowUpRight className="h-3.5 w-3.5" /> Advance to {ro.next_stage}%</Button>
+                    )}
+                    {ro.next_stage == null
+                      ? <span className="text-xs text-muted">Final stage reached: promote when ready, or roll back.</span>
+                      : <span className="text-xs text-muted">Stages advance only by an explicit, audited action.</span>}
+                  </div>
+                </div>
+              )}
+              {!ro.segment && (
+                <div className="mt-4">
+                  <div className="mb-1 flex items-center justify-between text-xs text-muted">
+                    <span>Candidate share</span><span className="mono text-sm text-text">{shownPct}%</span>
+                  </div>
+                  <input type="range" min={0} max={100} step={1} value={shownPct} disabled={!percentEditable}
+                    onChange={(x) => setPctDraft(Number(x.target.value))} className="w-full accent-[var(--accent)] disabled:opacity-60" aria-label="Candidate rollout percentage" />
+                  {percentEditable && pctDraft !== null && pctDraft !== dep.candidate_pct && (
+                    <div className="mt-2 flex justify-end gap-2">
+                      <Button size="sm" variant="ghost" onClick={() => setPctDraft(null)}>Reset</Button>
+                      <Button size="sm" onClick={() => setConfirm({ kind: "rollout" })}>Apply {pctDraft}%</Button>
+                    </div>
+                  )}
+                  {!isAdmin && <p className="mt-1 text-xs text-muted">Only admins can change the rollout.</p>}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="mt-4 grid gap-3 md:grid-cols-2">
-            <ConfigBlock c={v.stable} label="Stable configuration" tone="good" />
-            <ConfigBlock c={v.candidate} label={`Candidate${ro.strategy ? ` (${ro.strategy})` : ""}`} tone="info" />
+            <ConfigBlock c={v.stable} label="Stable configuration" role="stable" />
+            <ConfigBlock c={v.candidate} label={`Candidate${ro.strategy ? ` (${ro.strategy})` : ""}`} role="candidate" />
           </div>
           {ro.segment && (
-            <div className="mt-3 rounded-lg bg-panel-2 p-3 text-xs">
+            <Callout tone="info" className="mt-3">
               Segment: {ro.segment.conditions.map((c, i) => <span key={i} className="mono">{i > 0 && " and "}{c.property} {c.operator.toLowerCase()} {c.value ?? ""}</span>)}
-            </div>
+            </Callout>
           )}
           {v.live_experiment && (
-            <div className="mt-3 rounded-lg border border-accent/30 bg-accent-soft p-3 text-xs">
+            <Callout tone="accent" className="mt-3">
               Live experiment <span className="font-medium">{v.live_experiment.name}</span> ({v.live_experiment.status}) receives gateway traffic first for identities Flagsmith enrolls
               (flag <span className="mono">{v.live_experiment.flag_name}</span>).
-            </div>
+            </Callout>
           )}
-          <div className="mt-4 grid gap-2 text-xs md:grid-cols-3">
+          <div className="mt-4 grid gap-2.5 md:grid-cols-3">
             {(["route", "force_stable", "enabled"] as const).map((k) => (
-              <div key={k} className="rounded-lg border px-2 py-1.5">
-                <div className="text-muted">{{ route: "Routing flag", force_stable: "Kill switch flag", enabled: "Project switch flag" }[k]}</div>
-                <div className="mono truncate" title={v.flag_names[k]}>{v.flag_names[k]}</div>
+              <div key={k} className="min-w-0 rounded-[10px] border bg-panel-2 px-3 py-2">
+                <small className="block text-[11.5px] text-muted">{{ route: "Routing flag", force_stable: "Kill switch flag", enabled: "Project switch flag" }[k]}</small>
+                <div className="mono truncate text-xs" title={v.flag_names[k]}>{v.flag_names[k]}</div>
               </div>
             ))}
           </div>
           {!v.provisioned && <p className="mt-2 text-xs text-muted">The flags are created in Flagsmith when the first release is approved.</p>}
           {verify.data && (
-            <div className={`mt-3 rounded-lg border p-3 text-xs ${verify.data.in_sync ? "border-good/40 bg-good-soft" : "border-bad/40 bg-bad-soft"}`}>
-              <div className="flex items-center gap-1 font-medium">
-                {verify.data.in_sync ? <CheckCircle2 className="h-3.5 w-3.5 text-good" /> : <ShieldAlert className="h-3.5 w-3.5 text-bad" />}
-                {verify.data.in_sync ? "Flagsmith matches the recorded deployment" : "Flagsmith differs from the recorded deployment"}
-              </div>
+            <Callout tone={verify.data.in_sync ? "good" : "bad"} icon={verify.data.in_sync ? CheckCircle2 : ShieldAlert} className="mt-3"
+              title={verify.data.in_sync ? "Flagsmith matches the recorded deployment" : "Flagsmith differs from the recorded deployment"}>
               <List items={verify.data.differences} tone="bad" />
               {verify.data.flagsmith && (
-                <div className="mt-1 mono text-muted">
+                <div className="mt-1 mono text-xs text-muted">
                   stable={verify.data.flagsmith.stable_value} candidate={verify.data.flagsmith.candidate_value} weight={verify.data.flagsmith.candidate_pct}%
                   {" "}kill_switch={String(verify.data.flagsmith.kill_switch)} enabled={String(verify.data.flagsmith.enabled)}
                 </div>
               )}
-            </div>
+            </Callout>
           )}
         </Card>
 
         <Card title="Safety controls" subtitle="Applied in Flagsmith immediately and recorded in the history.">
-          <div className="space-y-4">
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">Kill switch</span>
-                <Badge tone={dep?.kill_switch ? "bad" : "neutral"}>{dep?.kill_switch ? "on" : "off"}</Badge>
+          <div className="space-y-3">
+            <div className={cn("flex items-center gap-3.5 rounded-[14px] border p-4 transition-colors", killOn ? "border-bad/40 bg-bad-soft" : "bg-panel-2")}>
+              <IconTile icon={Power} size="lg" style={{ background: "var(--panel-3)", color: "var(--bad)" }} />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <b className="text-sm font-semibold">Kill switch</b>
+                  <Badge tone={killOn ? "bad" : "neutral"} dot>{killOn ? "on" : "off"}</Badge>
+                </div>
+                <p className="mt-0.5 text-xs text-muted">Forces every request to the stable configuration, skipping candidates and live experiments. Flag: <span className="mono break-all">{v.flag_names.force_stable}</span></p>
+                {killDisabled && <p className="mt-1 text-[11.5px] text-muted">{killOn ? "Turning it off requires an admin." : !isEngineer ? "Requires engineer." : "Available once a stable configuration is deployed."}</p>}
               </div>
-              <p className="mt-1 text-xs text-muted">Forces every request to the stable configuration, skipping candidates and live experiments.</p>
-              <div className="mt-2">
-                {dep?.kill_switch ? (
-                  <Button variant="secondary" size="sm" disabled={!isAdmin} title={isAdmin ? "" : "Requires admin"} onClick={() => setConfirm({ kind: "kill_off" })}>Turn off</Button>
-                ) : (
-                  <Button variant="danger" size="sm" disabled={!isEngineer || !dep?.stable_config_id} title={isEngineer ? "" : "Requires engineer"} onClick={() => setConfirm({ kind: "kill_on" })}>Turn on</Button>
-                )}
-              </div>
+              <Switch checked={killOn} label="Kill switch" disabled={killDisabled}
+                title={killOn ? (isAdmin ? "" : "Requires admin") : (isEngineer ? "" : "Requires engineer")}
+                onClick={() => setConfirm({ kind: killOn ? "kill_off" : "kill_on" })} />
             </div>
-            <div className="border-t pt-4">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">Gateway for this project</span>
-                <Badge tone={dep && !dep.enabled ? "bad" : "good"}>{dep && !dep.enabled ? "disabled" : "enabled"}</Badge>
+
+            <div className="rounded-[14px] border bg-panel-2 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <b className="text-sm font-semibold">Gateway for this project</b>
+                <Badge tone={dep && !dep.enabled ? "bad" : "good"} dot>{dep && !dep.enabled ? "disabled" : "enabled"}</Badge>
               </div>
               <p className="mt-1 text-xs text-muted">When disabled, the gateway refuses requests with HTTP 503 and makes no model calls.</p>
               {isAdmin && dep?.stable_config_id && (
-                <Button className="mt-2" size="sm" variant={dep.enabled ? "secondary" : "primary"} onClick={() => setConfirm({ kind: dep.enabled ? "disable" : "enable" })}>
+                <Button className="mt-2.5" size="sm" variant={dep.enabled ? "secondary" : "primary"} onClick={() => setConfirm({ kind: dep.enabled ? "disable" : "enable" })}>
                   {dep.enabled ? "Disable" : "Enable"}
                 </Button>
               )}
             </div>
+
             <LiveExperimentLink projectId={project.id} view={v} isAdmin={isAdmin} loading={action.isPending && action.variables?.path === "live-experiment"}
               onLink={(id) => action.mutate({ path: "live-experiment", body: { experiment_id: id } })} onUnlink={() => setConfirm({ kind: "unlink" })} />
           </div>
         </Card>
       </div>
 
-      {dep?.candidate_config_id && (
-        <div className="mb-4">
-          <Card title="Rollout" subtitle={ro.strategy === "gradual" ? "Gradual rollout: each stage is applied only when an admin advances it." : ro.segment ? "Segment rollout: the candidate serves identities matching the segment." : "Canary: a fixed share of identities gets the candidate."}
-            actions={isAdmin ? <>
-              <Button variant="secondary" size="sm" onClick={() => setConfirm({ kind: "rollback" })}><RotateCcw className="h-3.5 w-3.5" /> Roll back</Button>
-              <Button size="sm" onClick={() => setConfirm({ kind: "promote" })}><TrendingUp className="h-3.5 w-3.5" /> Promote to stable</Button>
-            </> : undefined}>
-            {ro.strategy === "gradual" && ro.stages && (
-              <div className="mb-4 flex flex-wrap items-center gap-2">
-                {ro.stages.map((s) => {
-                  const reached = (dep.candidate_pct ?? 0) >= s;
-                  return <Badge key={s} tone={reached ? "info" : "neutral"}>{reached && <CheckCircle2 className="h-3 w-3" />}{s}%</Badge>;
-                })}
-                {isAdmin && ro.next_stage != null && (
-                  <Button size="sm" variant="secondary" onClick={() => setConfirm({ kind: "advance" })}>Advance to {ro.next_stage}%</Button>
-                )}
-                {ro.next_stage == null && <span className="text-xs text-muted">Final stage reached: promote when ready, or roll back.</span>}
-              </div>
-            )}
-            {!ro.segment && (
-              <div>
-                <div className="mb-1 flex items-center justify-between text-xs text-muted">
-                  <span>Candidate share</span><span className="mono text-sm text-text">{shownPct}%</span>
-                </div>
-                <input type="range" min={0} max={100} step={1} value={shownPct} disabled={!percentEditable}
-                  onChange={(x) => setPctDraft(Number(x.target.value))} className="w-full accent-[var(--accent)]" aria-label="Candidate rollout percentage" />
-                {percentEditable && pctDraft !== null && pctDraft !== dep.candidate_pct && (
-                  <div className="mt-2 flex justify-end gap-2">
-                    <Button size="sm" variant="ghost" onClick={() => setPctDraft(null)}>Reset</Button>
-                    <Button size="sm" onClick={() => setConfirm({ kind: "rollout" })}>Apply {pctDraft}%</Button>
-                  </div>
-                )}
-                {!isAdmin && <p className="mt-1 text-xs text-muted">Only admins can change the rollout.</p>}
-              </div>
-            )}
-          </Card>
-        </div>
-      )}
-
       {!dep?.candidate_config_id && isAdmin && (v.stable_history?.length ?? 0) > 0 && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-panel px-4 py-3 text-sm">
-          <span className="text-muted">Previous stable configuration: <span className="text-text">{v.stable_history[0].name ?? v.stable_history[0].config_id}</span></span>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[14px] border bg-panel px-5 py-3.5 text-sm shadow-card">
+          <span className="text-muted">Previous stable configuration: <span className="font-medium text-text">{v.stable_history[0].name ?? v.stable_history[0].config_id}</span></span>
           <Button size="sm" variant="secondary" onClick={() => setConfirm({ kind: "rollback" })}><RotateCcw className="h-3.5 w-3.5" /> Roll back to it</Button>
         </div>
       )}
@@ -243,20 +261,25 @@ function Deployments() {
         <Overrides projectId={project.id} view={v} isAdmin={isAdmin} open={overrideOpen} setOpen={setOverrideOpen} />
       </div>
 
-      <Tabs value={tab} onChange={setTab} tabs={[
-        { value: "pending", label: `Release requests${pending.length ? ` (${pending.length})` : ""}` },
-        { value: "decided", label: "Decided" }, { value: "history", label: "History" },
-      ]} />
-      {(tab === "pending" || tab === "decided") && releases.error && <ErrorBox error={releases.error} />}
-      {tab === "pending" && !releases.error && (releases.isLoading ? <Spinner /> : !pending.length ? (
-        <Empty title="No pending release requests" action={isEngineer ? <Button onClick={() => setFormOpen(true)}><Plus className="h-4 w-4" /> Request release</Button> : undefined}>
-          Request a release from an experiment to attach its evidence. An admin then approves or rejects it.
-        </Empty>
-      ) : <div className="space-y-2">{pending.map((r, i) => <ReleaseCard key={r.id} r={r} projectId={project.id} isAdmin={isAdmin} defaultOpen={i === 0} />)}</div>)}
-      {tab === "decided" && !releases.error && (releases.isLoading ? <Spinner /> : !decided.length ? <Empty title="No decided releases yet" /> :
-        <div className="space-y-2">{decided.map((r) => <ReleaseCard key={r.id} r={r} projectId={project.id} isAdmin={isAdmin} />)}</div>)}
-      {tab === "history" && (events.isLoading ? <Spinner /> : events.error ? <ErrorBox error={events.error} /> :
-        <Card><History items={events.data?.items ?? []} names={events.data?.config_names ?? {}} /></Card>)}
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <Card title="Release requests" subtitle="Each request carries a frozen evidence snapshot from its experiment."
+          actions={<Segmented label="Release requests" size="sm" value={tab} onChange={setTab} options={[
+            { value: "pending", label: <>Pending{pending.length ? <span className="mono text-[11px] opacity-80">{pending.length}</span> : null}</> },
+            { value: "decided", label: "Decided" },
+          ]} />}>
+          {releases.error ? <ErrorBox error={releases.error} /> : releases.isLoading ? <Spinner /> : tab === "pending" ? (!pending.length ? (
+            <Empty title="No pending release requests" action={isEngineer ? <Button onClick={() => setFormOpen(true)}><Plus className="h-4 w-4" /> Request release</Button> : undefined}>
+              Request a release from an experiment to attach its evidence. An admin then approves or rejects it.
+            </Empty>
+          ) : <div className="space-y-3">{pending.map((r, i) => <ReleaseCard key={r.id} r={r} projectId={project.id} isAdmin={isAdmin} defaultOpen={i === 0} />)}</div>)
+            : !decided.length ? <Empty title="No decided releases yet" /> :
+              <div className="space-y-3">{decided.map((r) => <ReleaseCard key={r.id} r={r} projectId={project.id} isAdmin={isAdmin} />)}</div>}
+        </Card>
+        <Card title="History" subtitle="Audited deployment events">
+          {events.isLoading ? <Spinner /> : events.error ? <ErrorBox error={events.error} /> :
+            <History items={events.data?.items ?? []} names={events.data?.config_names ?? {}} />}
+        </Card>
+      </div>
 
       <ReleaseForm open={formOpen} onClose={() => setFormOpen(false)} projectId={project.id} view={v}
         initial={{ experimentId: params.get("experiment") ?? undefined, configId: params.get("config") ?? undefined }} />
@@ -312,18 +335,18 @@ function LiveExperimentLink({ projectId, view, isAdmin, loading, onLink, onUnlin
   const exps = useQuery({ queryKey: ["experiments", projectId], queryFn: () => api<any[]>(`/projects/${projectId}/experiments`) });
   const live = (exps.data ?? []).filter((e) => e.mode === "live" && e.status === "running");
   return (
-    <div className="border-t pt-4">
-      <div className="text-sm font-medium">Live experiment</div>
+    <div className="rounded-[14px] border bg-panel-2 p-4">
+      <b className="text-sm font-semibold">Live experiment</b>
       <p className="mt-1 text-xs text-muted">Optionally route gateway traffic through a running live experiment first. Flagsmith decides enrollment and the variant.</p>
       {view.live_experiment ? (
-        <div className="mt-2 flex items-center justify-between gap-2 text-xs">
-          <span className="truncate">{view.live_experiment.name} <Badge tone={view.live_experiment.status === "running" ? "info" : "warn"}>{view.live_experiment.status}</Badge></span>
+        <div className="mt-2.5 flex items-center justify-between gap-2 text-xs">
+          <span className="flex min-w-0 items-center gap-2"><span className="truncate font-medium">{view.live_experiment.name}</span> <Badge tone={view.live_experiment.status === "running" ? "info" : "warn"} dot>{view.live_experiment.status}</Badge></span>
           {isAdmin && <Button size="sm" variant="ghost" onClick={onUnlink}>Unlink</Button>}
         </div>
       ) : !isAdmin ? <p className="mt-2 text-xs text-muted">None linked.</p> : !live.length ? (
         <p className="mt-2 text-xs text-muted">No running live-mode experiment in this project.</p>
       ) : (
-        <div className="mt-2 flex gap-2">
+        <div className="mt-2.5 flex gap-2">
           <Select value={choice} onChange={setChoice} placeholder="Choose experiment" options={live.map((e) => ({ value: e.id, label: e.name }))} />
           <Button size="sm" disabled={!choice} loading={loading} onClick={() => onLink(choice)}>Link</Button>
         </div>
@@ -352,10 +375,10 @@ function Overrides({ projectId, view, isAdmin, open, setOpen }: { projectId: str
     <Card title="Identity overrides" subtitle="Pin specific identities (for example internal testers) to a configuration with Flagsmith identity overrides. They take priority over rollout percentages."
       actions={isAdmin && view.provisioned ? <Button size="sm" variant="secondary" onClick={() => setOpen(true)}><Plus className="h-3.5 w-3.5" /> Add override</Button> : undefined}>
       {!view.overrides.length ? <p className="text-sm text-muted">{view.provisioned ? "No identity overrides." : "Available after the first release is approved."}</p> : (
-        <Table head={["Identity", "Configuration", "Note", "Set by", ""]}>
+        <Table head={["Identity", "Configuration", "Note", "Set by", ""]} className="shadow-none">
           {view.overrides.map((o) => (
             <tr key={o.identity}>
-              <Td className="mono text-xs">{o.identity}</Td><Td className="text-xs">{o.config_name ?? o.config_id}</Td>
+              <Td className="mono text-xs">{o.identity}</Td><Td className="text-xs font-medium">{o.config_name ?? o.config_id}</Td>
               <Td className="text-xs text-muted">{o.note || "—"}</Td><Td className="text-xs text-muted">{o.by_name ?? "—"} · {ago(o.at)}</Td>
               <Td className="text-right">{isAdmin && <Button size="sm" variant="ghost" loading={remove.isPending && remove.variables === o.identity}
                 onClick={() => remove.mutate(o.identity)}><Trash2 className="h-3.5 w-3.5" /></Button>}</Td>
