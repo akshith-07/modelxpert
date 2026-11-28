@@ -1,0 +1,1476 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ModelXpert · Redesign prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+/* =====================================================================
+   ModelXpert redesign prototype
+   Design system: "Signal" — ink surfaces, one violet accent, semantic
+   teal / amber / rose for evidence. Typography: Geist + Geist Mono.
+   ===================================================================== */
+:root {
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --dur: 180ms;
+
+  --sidebar-w: 248px;
+  --topbar-h: 56px;
+}
+
+/* ---------- dark (default) ---------- */
+[data-theme="dark"] {
+  --bg: #0a0b0f;
+  --bg-elev: #0f1117;
+  --surface: #13151d;
+  --surface-2: #191c26;
+  --surface-3: #212533;
+  --border: #252937;
+  --border-strong: #343a4d;
+  --text: #ecedf3;
+  --text-2: #b4b8c8;
+  --muted: #8a8fa3;
+  --accent: #8b7cf6;
+  --accent-strong: #a597ff;
+  --accent-soft: rgba(139, 124, 246, .14);
+  --accent-ring: rgba(139, 124, 246, .45);
+  --good: #34d3a8;
+  --good-soft: rgba(52, 211, 168, .13);
+  --warn: #f5b546;
+  --warn-soft: rgba(245, 181, 70, .13);
+  --bad: #f4707e;
+  --bad-soft: rgba(244, 112, 126, .13);
+  --info: #5fb3ff;
+  --info-soft: rgba(95, 179, 255, .13);
+  --shadow: 0 1px 0 rgba(255,255,255,.03) inset, 0 8px 24px -12px rgba(0,0,0,.6);
+  --shadow-pop: 0 24px 64px -16px rgba(0,0,0,.7), 0 0 0 1px var(--border);
+  --grid: rgba(255,255,255,.05);
+  --glow: radial-gradient(600px 300px at 10% -10%, rgba(139,124,246,.18), transparent 60%),
+          radial-gradient(500px 260px at 100% 0%, rgba(52,211,168,.08), transparent 60%);
+  color-scheme: dark;
+}
+
+/* ---------- light ---------- */
+[data-theme="light"] {
+  --bg: #f6f6f9;
+  --bg-elev: #fbfbfd;
+  --surface: #ffffff;
+  --surface-2: #f3f3f7;
+  --surface-3: #e9e9f0;
+  --border: #e4e4ec;
+  --border-strong: #d2d2de;
+  --text: #15161c;
+  --text-2: #3d4152;
+  --muted: #6b7084;
+  --accent: #5b45e0;
+  --accent-strong: #4a34cf;
+  --accent-soft: rgba(91, 69, 224, .09);
+  --accent-ring: rgba(91, 69, 224, .35);
+  --good: #0b8f6b;
+  --good-soft: rgba(11, 143, 107, .1);
+  --warn: #a96500;
+  --warn-soft: rgba(201, 125, 0, .12);
+  --bad: #c62f43;
+  --bad-soft: rgba(198, 47, 67, .09);
+  --info: #1f6fd1;
+  --info-soft: rgba(31, 111, 209, .09);
+  --shadow: 0 1px 2px rgba(20, 20, 40, .05), 0 8px 24px -16px rgba(20,20,40,.18);
+  --shadow-pop: 0 24px 64px -20px rgba(20,20,40,.3), 0 0 0 1px var(--border);
+  --grid: rgba(20,20,40,.06);
+  --glow: radial-gradient(600px 300px at 10% -10%, rgba(91,69,224,.08), transparent 60%);
+  color-scheme: light;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: var(--font-sans);
+  background: var(--bg);
+  background-image: var(--glow);
+  background-attachment: fixed;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "ss01", "cv11";
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: inherit; text-decoration: none; }
+.mono { font-family: var(--font-mono); font-size: .92em; letter-spacing: -.01em; }
+.muted { color: var(--muted); }
+.text-2 { color: var(--text-2); }
+.good { color: var(--good); } .bad { color: var(--bad); } .warn { color: var(--warn); } .info { color: var(--info); }
+:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 2px; border-radius: 6px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ============================ shell ============================ */
+.app { display: grid; grid-template-columns: var(--sidebar-w) 1fr; min-height: 100vh; transition: grid-template-columns var(--dur) var(--ease); }
+.app.collapsed { --sidebar-w: 72px; }
+
+.sidebar {
+  position: sticky; top: 0; height: 100vh; overflow: hidden;
+  display: flex; flex-direction: column;
+  background: color-mix(in srgb, var(--bg-elev) 88%, transparent);
+  backdrop-filter: blur(14px);
+  border-right: 1px solid var(--border);
+}
+.brand { display: flex; align-items: center; gap: 10px; padding: 16px 16px 12px; }
+.logo {
+  width: 32px; height: 32px; border-radius: 9px; flex: none;
+  background: conic-gradient(from 210deg, var(--accent), #5fb3ff, var(--good), var(--accent));
+  display: grid; place-items: center; box-shadow: 0 6px 18px -6px var(--accent-ring);
+}
+.logo svg { width: 18px; height: 18px; }
+.brand-name { font-weight: 650; letter-spacing: -.02em; }
+.brand-sub { font-size: 11.5px; color: var(--muted); }
+
+.project-switch {
+  margin: 4px 12px 8px; padding: 8px 10px; display: flex; align-items: center; gap: 10px;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+  cursor: pointer; transition: border-color var(--dur) var(--ease), background var(--dur);
+}
+.project-switch:hover { border-color: var(--border-strong); }
+.project-dot { width: 8px; height: 8px; border-radius: 99px; background: var(--good); box-shadow: 0 0 0 3px var(--good-soft); flex: none; }
+.project-switch .meta { min-width: 0; flex: 1; }
+.project-switch .name { display: block; font-size: 13px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.project-switch .env { display: block; font-size: 11px; color: var(--muted); }
+.project-switch .meta { text-align: left; }
+
+.search-trigger {
+  margin: 0 12px 6px; display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+  border: 1px solid var(--border); border-radius: var(--radius); background: transparent; cursor: pointer; color: var(--muted);
+  transition: background var(--dur), color var(--dur);
+}
+.search-trigger:hover { background: var(--surface-2); color: var(--text-2); }
+.kbd { margin-left: auto; font-family: var(--font-mono); font-size: 10.5px; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--border); color: var(--muted); background: var(--surface); }
+
+.nav { flex: 1; overflow-y: auto; padding: 6px 10px 16px; scrollbar-width: thin; }
+.nav-group { margin-top: 14px; }
+.nav-label { font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 0 10px 6px; }
+.nav-item {
+  position: relative; display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 7px 10px; border-radius: 8px; border: 0; background: none; cursor: pointer;
+  color: var(--text-2); text-align: left; font-size: 13.5px;
+  transition: background var(--dur) var(--ease), color var(--dur);
+}
+.nav-item svg { width: 17px; height: 17px; flex: none; opacity: .85; }
+.nav-item:hover { background: var(--surface-2); color: var(--text); }
+.nav-item.active { background: var(--accent-soft); color: var(--text); }
+.nav-item.active::before { content: ""; position: absolute; left: -10px; top: 7px; bottom: 7px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
+.nav-item.active svg { color: var(--accent); opacity: 1; }
+.nav-count { margin-left: auto; font-size: 11px; font-family: var(--font-mono); color: var(--muted); }
+.nav-count.live { color: var(--info); }
+.app.collapsed .nav-label, .app.collapsed .nav-item span, .app.collapsed .nav-count,
+.app.collapsed .brand-text, .app.collapsed .project-switch .meta, .app.collapsed .search-trigger span,
+.app.collapsed .search-trigger .kbd, .app.collapsed .side-foot .meta { display: none; }
+.app.collapsed .nav-item, .app.collapsed .search-trigger { justify-content: center; }
+
+.side-foot { border-top: 1px solid var(--border); padding: 12px; display: flex; align-items: center; gap: 10px; }
+.avatar { width: 30px; height: 30px; border-radius: 99px; display: grid; place-items: center; font-weight: 600; font-size: 12px; color: #fff; background: linear-gradient(135deg, #8b7cf6, #34d3a8); flex: none; }
+.side-foot .meta { flex: 1; min-width: 0; }
+.side-foot .meta b { display: block; font-size: 13px; font-weight: 550; }
+.side-foot .meta small { color: var(--muted); font-size: 11.5px; }
+
+.main { min-width: 0; display: flex; flex-direction: column; }
+.topbar {
+  position: sticky; top: 0; z-index: 20; height: var(--topbar-h);
+  display: flex; align-items: center; gap: 12px; padding: 0 24px;
+  background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border);
+}
+.crumbs { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; min-width: 0; }
+.crumbs b { color: var(--text); font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.status-pill {
+  display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; border-radius: 99px;
+  font-size: 12px; color: var(--text-2); border: 1px solid var(--border); background: var(--surface);
+}
+.pulse { width: 7px; height: 7px; border-radius: 99px; background: var(--good); position: relative; }
+.pulse::after { content: ""; position: absolute; inset: -4px; border-radius: 99px; border: 2px solid var(--good); opacity: .5; animation: pulse 2s var(--ease) infinite; }
+@keyframes pulse { 0% { transform: scale(.6); opacity: .6 } 100% { transform: scale(1.6); opacity: 0 } }
+.proto-chip { font-size: 11px; padding: 3px 8px; border-radius: 99px; background: var(--warn-soft); color: var(--warn); font-weight: 550; }
+
+.icon-btn {
+  width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px;
+  border: 1px solid var(--border); background: var(--surface); cursor: pointer; color: var(--text-2);
+  transition: background var(--dur), color var(--dur), border-color var(--dur), transform var(--dur);
+}
+.icon-btn:hover { background: var(--surface-2); color: var(--text); border-color: var(--border-strong); }
+.icon-btn:active { transform: scale(.96); }
+.icon-btn svg { width: 17px; height: 17px; }
+
+.content { padding: 28px 32px 64px; max-width: 1440px; width: 100%; margin: 0 auto; }
+.view { display: none; animation: rise .35s var(--ease); }
+.view.active { display: block; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+
+/* ============================ primitives ============================ */
+.page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.page-head h1 { margin: 0; font-size: 26px; font-weight: 650; letter-spacing: -.03em; line-height: 1.15; }
+.page-head p { margin: 6px 0 0; color: var(--muted); max-width: 680px; }
+.eyebrow { font-size: 12px; color: var(--accent); font-weight: 600; letter-spacing: .02em; margin-bottom: 6px; display: flex; gap: 8px; align-items: center; }
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.spacer { flex: 1; }
+.grid { display: grid; gap: 16px; }
+.g-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.g-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.g-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.g-main { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.mt { margin-top: 16px; } .mt-lg { margin-top: 24px; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 14px;
+  border-radius: 9px; border: 1px solid transparent; cursor: pointer; font-weight: 550; font-size: 13.5px; white-space: nowrap;
+  transition: background var(--dur) var(--ease), border-color var(--dur), transform var(--dur), box-shadow var(--dur), color var(--dur);
+}
+.btn svg { width: 16px; height: 16px; }
+.btn:active { transform: translateY(1px); }
+.btn-primary { background: var(--accent); color: #fff; box-shadow: 0 6px 20px -8px var(--accent-ring), inset 0 1px 0 rgba(255,255,255,.18); }
+.btn-primary:hover { background: var(--accent-strong); }
+.btn-ghost { background: var(--surface); border-color: var(--border); color: var(--text); }
+.btn-ghost:hover { background: var(--surface-2); border-color: var(--border-strong); }
+.btn-quiet { background: transparent; color: var(--text-2); }
+.btn-quiet:hover { background: var(--surface-2); color: var(--text); }
+.btn-danger { background: var(--bad); color: #fff; }
+.btn-danger:hover { filter: brightness(1.08); }
+.btn-sm { height: 30px; padding: 0 10px; font-size: 12.5px; border-radius: 8px; }
+
+.card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow); transition: border-color var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.card-pad { padding: 18px 20px; }
+.card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 20px 0; }
+.card-head h3 { margin: 0; font-size: 14.5px; font-weight: 600; letter-spacing: -.01em; }
+.card-head p { margin: 3px 0 0; font-size: 12.5px; color: var(--muted); }
+.card-body { padding: 14px 20px 18px; }
+.card.hover:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 99px;
+  font-size: 11.5px; font-weight: 550; white-space: nowrap; background: var(--surface-2); color: var(--text-2);
+  border: 1px solid transparent;
+}
+.badge .dot { width: 6px; height: 6px; border-radius: 99px; background: currentColor; }
+.b-good { background: var(--good-soft); color: var(--good); }
+.b-bad { background: var(--bad-soft); color: var(--bad); }
+.b-warn { background: var(--warn-soft); color: var(--warn); }
+.b-info { background: var(--info-soft); color: var(--info); }
+.b-accent { background: var(--accent-soft); color: var(--accent); }
+.b-outline { background: transparent; border-color: var(--border); color: var(--text-2); }
+.b-live .dot { animation: blink 1.4s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: .25 } }
+
+/* KPI */
+.kpi { padding: 16px 18px; position: relative; overflow: hidden; }
+.kpi .label { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.kpi .value { margin-top: 8px; font-size: 28px; font-weight: 650; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.kpi .value small { font-size: 15px; color: var(--muted); font-weight: 500; margin-left: 2px; }
+.kpi .delta { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 550; margin-top: 4px; }
+.kpi .foot { margin-top: 4px; font-size: 12px; color: var(--muted); }
+.kpi .delta, .kpi .foot { position: relative; z-index: 1; max-width: calc(100% - 118px); }
+.kpi svg.spark { position: absolute; right: 14px; bottom: 14px; width: 110px; height: 36px; opacity: .95; }
+
+/* tables */
+.table-wrap { overflow-x: auto; }
+table.t { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+table.t th { text-align: left; font-weight: 550; font-size: 11.5px; letter-spacing: .03em; text-transform: uppercase; color: var(--muted); padding: 10px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; background: var(--surface); position: sticky; top: 0; }
+table.t td { padding: 12px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; font-variant-numeric: tabular-nums; }
+table.t tbody tr { transition: background var(--dur); }
+table.t tbody tr:hover { background: var(--surface-2); }
+table.t tbody tr.clickable { cursor: pointer; }
+table.t tbody tr:last-child td { border-bottom: 0; }
+.cell-title { font-weight: 550; }
+.cell-sub { font-size: 12px; color: var(--muted); margin-top: 2px; max-width: 460px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* progress / meters */
+.meter { height: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+.meter > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .8s var(--ease); }
+.meter.good > i { background: var(--good); } .meter.warn > i { background: var(--warn); } .meter.bad > i { background: var(--bad); }
+
+/* segmented + chips + tabs */
+.seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
+.seg button { border: 0; background: none; padding: 5px 12px; border-radius: 7px; font-size: 12.5px; color: var(--muted); cursor: pointer; transition: background var(--dur), color var(--dur); }
+.seg button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { height: 30px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all var(--dur) var(--ease); }
+.chip:hover { border-color: var(--border-strong); color: var(--text); }
+.chip.on { background: var(--accent-soft); border-color: transparent; color: var(--accent); font-weight: 550; }
+.chip .n { font-family: var(--font-mono); font-size: 11px; opacity: .8; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin: 22px 0 18px; overflow-x: auto; }
+.tab { position: relative; border: 0; background: none; padding: 10px 12px; font-size: 13.5px; color: var(--muted); cursor: pointer; white-space: nowrap; transition: color var(--dur); }
+.tab:hover { color: var(--text); }
+.tab.on { color: var(--text); font-weight: 550; }
+.tab.on::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent); }
+.tab .count { margin-left: 6px; font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
+.tab-panel { display: none; } .tab-panel.on { display: block; animation: rise .3s var(--ease); }
+
+.input {
+  height: 36px; width: 100%; padding: 0 12px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface);
+  transition: border-color var(--dur), box-shadow var(--dur); outline: none;
+}
+.input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.search-box { position: relative; min-width: 240px; }
+.search-box svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: var(--muted); }
+.search-box .input { padding-left: 33px; }
+textarea.input { height: auto; padding: 10px 12px; resize: vertical; line-height: 1.55; }
+label.field { display: block; }
+label.field > span { display: block; font-size: 12.5px; font-weight: 550; color: var(--text-2); margin-bottom: 6px; }
+label.field > small { display: block; font-size: 12px; color: var(--muted); margin-top: 5px; }
+
+/* switch */
+.switch { position: relative; width: 44px; height: 24px; border-radius: 99px; background: var(--surface-3); border: 1px solid var(--border-strong); cursor: pointer; transition: background var(--dur) var(--ease); flex: none; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 99px; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.3); transition: transform var(--dur) var(--ease); }
+.switch[aria-checked="true"] { background: var(--bad); border-color: transparent; }
+.switch[aria-checked="true"]::after { transform: translateX(20px); }
+
+/* ============================ overview ============================ */
+.chart-card .card-body { padding-top: 6px; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.exp-mini { display: block; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); cursor: pointer; transition: border-color var(--dur), transform var(--dur), background var(--dur); }
+.exp-mini + .exp-mini { margin-top: 10px; }
+.exp-mini:hover { border-color: var(--accent-ring); transform: translateY(-1px); }
+.exp-mini .top { display: flex; align-items: center; gap: 8px; }
+.exp-mini .title { font-weight: 550; font-size: 13.5px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.exp-mini .sub { font-size: 12px; color: var(--muted); margin: 4px 0 10px; }
+.exp-mini .foot { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+.feed-item { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px dashed var(--border); }
+.feed-item:last-child { border-bottom: 0; }
+.feed-ico { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; flex: none; }
+.feed-ico svg { width: 16px; height: 16px; }
+.feed-item b { font-weight: 550; }
+.feed-item p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+
+.provider-row { display: grid; grid-template-columns: 1.4fr 1fr .8fr .8fr; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.provider-row:last-child { border-bottom: 0; }
+.model-chip { display: inline-flex; align-items: center; gap: 8px; }
+.model-ico { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; font-weight: 700; font-size: 11px; color: #fff; flex: none; }
+
+/* ============================ experiment detail ============================ */
+.hero {
+  border-radius: var(--radius-xl); padding: 22px 24px; position: relative; overflow: hidden;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, var(--surface)), var(--surface) 55%);
+  border: 1px solid var(--border); box-shadow: var(--shadow);
+}
+.hero h1 { margin: 6px 0 0; font-size: 24px; letter-spacing: -.03em; font-weight: 650; }
+.hero .hyp { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--bg) 50%, transparent); border: 1px solid var(--border); font-size: 13.5px; color: var(--text-2); }
+.hero .hyp b { color: var(--text); font-weight: 600; }
+.meta-row { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 14px; font-size: 12.5px; color: var(--muted); }
+.meta-row span b { color: var(--text-2); font-weight: 550; }
+
+.verdict {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: center;
+  padding: 18px 20px; border-radius: var(--radius-lg); border: 1px solid;
+}
+.verdict.good { background: var(--good-soft); border-color: color-mix(in srgb, var(--good) 35%, transparent); }
+.verdict.neutral { background: var(--surface-2); border-color: var(--border); }
+.verdict .v-ico { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; }
+.verdict.good .v-ico { background: var(--good); color: #052e22; }
+.verdict.neutral .v-ico { background: var(--surface-3); color: var(--text-2); }
+.verdict h3 { margin: 0; font-size: 16px; letter-spacing: -.01em; }
+.verdict p { margin: 3px 0 0; font-size: 13px; color: var(--text-2); }
+.verdict .note { font-size: 11.5px; color: var(--muted); margin-top: 6px; display: flex; gap: 6px; align-items: center; }
+
+.variant-card { padding: 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); position: relative; transition: border-color var(--dur), transform var(--dur); }
+.variant-card:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+.variant-card.winner { border-color: color-mix(in srgb, var(--good) 55%, transparent); box-shadow: 0 0 0 4px var(--good-soft); }
+.variant-card .key { font-family: var(--font-mono); font-size: 12.5px; font-weight: 600; }
+.variant-card .model { margin-top: 10px; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+.variant-card .prompt { font-size: 12.5px; color: var(--muted); }
+.variant-card .big { margin-top: 14px; display: flex; align-items: baseline; gap: 8px; }
+.variant-card .big b { font-size: 30px; letter-spacing: -.04em; font-weight: 650; font-variant-numeric: tabular-nums; }
+.variant-card .alloc { position: absolute; top: 14px; right: 14px; }
+
+.forest { width: 100%; height: auto; display: block; }
+.heat td.h { text-align: center; font-weight: 550; font-size: 12.5px; border-radius: 6px; }
+.heat { border-spacing: 4px; border-collapse: separate; width: 100%; }
+.heat th { font-size: 11.5px; color: var(--muted); font-weight: 550; text-align: center; padding: 4px; }
+.heat th:first-child { text-align: left; }
+.heat td:first-child { font-size: 13px; padding-right: 12px; white-space: nowrap; }
+
+.integrity-list { display: grid; gap: 10px; }
+.check { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); }
+.check .ci { width: 22px; height: 22px; border-radius: 99px; display: grid; place-items: center; flex: none; }
+.check .ci svg { width: 13px; height: 13px; }
+.check b { font-weight: 550; font-size: 13.5px; }
+.check p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+
+/* ============================ deployments ============================ */
+.route-bar { display: flex; height: 54px; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-2); }
+.route-seg { display: flex; flex-direction: column; justify-content: center; padding: 0 16px; min-width: 0; transition: flex-basis .6s var(--ease), background var(--dur); position: relative; }
+.route-seg b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.route-seg small { font-size: 11.5px; opacity: .85; font-family: var(--font-mono); }
+.route-seg.stable { background: color-mix(in srgb, var(--info) 18%, var(--surface)); color: var(--text); }
+.route-seg.candidate { background: color-mix(in srgb, var(--accent) 24%, var(--surface)); color: var(--text); border-left: 1px solid var(--border-strong); }
+.route-bar.killed .route-seg.candidate { flex-basis: 0 !important; padding: 0; opacity: 0; }
+.route-bar.killed .route-seg.stable { background: color-mix(in srgb, var(--bad) 18%, var(--surface)); }
+
+.stages { display: flex; align-items: center; gap: 0; margin-top: 18px; }
+.stage { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; position: relative; font-size: 12px; color: var(--muted); }
+.stage::before { content: ""; position: absolute; top: 13px; left: -50%; right: 50%; height: 2px; background: var(--border-strong); z-index: 0; }
+.stage:first-child::before { display: none; }
+.stage .node { width: 28px; height: 28px; border-radius: 99px; display: grid; place-items: center; border: 2px solid var(--border-strong); background: var(--surface); font-weight: 600; font-size: 11px; z-index: 1; transition: all var(--dur) var(--ease); }
+.stage.done .node { background: var(--accent); border-color: var(--accent); color: #fff; }
+.stage.done::before, .stage.current::before { background: var(--accent); }
+.stage.current .node { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 5px var(--accent-soft); }
+.stage.current { color: var(--text); font-weight: 550; }
+
+.kill-card { display: flex; align-items: center; gap: 16px; padding: 16px 18px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface-2); transition: background var(--dur), border-color var(--dur); }
+.kill-card.on { background: var(--bad-soft); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
+.kill-card .k-ico { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; background: var(--surface-3); color: var(--bad); flex: none; }
+
+.timeline { position: relative; padding-left: 22px; }
+.timeline::before { content: ""; position: absolute; left: 7px; top: 6px; bottom: 6px; width: 2px; background: var(--border); }
+.tl-item { position: relative; padding: 0 0 18px; }
+.tl-item::before { content: ""; position: absolute; left: -19px; top: 5px; width: 10px; height: 10px; border-radius: 99px; background: var(--surface); border: 2px solid var(--accent); }
+.tl-item.bad::before { border-color: var(--bad); } .tl-item.good::before { border-color: var(--good); } .tl-item.info::before { border-color: var(--info); }
+.tl-item b { font-weight: 550; font-size: 13.5px; }
+.tl-item p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+
+.evidence { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.ev { padding: 10px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
+.ev small { color: var(--muted); font-size: 11.5px; display: block; }
+.ev b { font-size: 15px; font-variant-numeric: tabular-nums; }
+
+/* ============================ prompt studio ============================ */
+.studio { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; }
+.list-pane { padding: 10px; }
+.tmpl { display: block; width: 100%; text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid transparent; background: none; cursor: pointer; transition: background var(--dur), border-color var(--dur); }
+.tmpl:hover { background: var(--surface-2); }
+.tmpl.on { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+.tmpl b { font-weight: 550; font-size: 13.5px; display: block; }
+.tmpl small { color: var(--muted); font-size: 12px; }
+.versions { display: flex; gap: 8px; flex-wrap: wrap; }
+.ver { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; text-align: left; transition: all var(--dur) var(--ease); }
+.ver:hover { border-color: var(--border-strong); }
+.ver.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.ver b { font-family: var(--font-mono); font-size: 13px; }
+.ver small { display: block; font-size: 11.5px; color: var(--muted); }
+.code {
+  font-family: var(--font-mono); font-size: 12.8px; line-height: 1.7; white-space: pre-wrap; word-break: break-word;
+  padding: 14px 16px; border-radius: 12px; background: var(--bg-elev); border: 1px solid var(--border); color: var(--text-2);
+  counter-reset: line; max-height: 440px; overflow: auto;
+}
+.code .var { color: var(--accent); background: var(--accent-soft); border-radius: 4px; padding: 0 3px; }
+.code .ln { display: block; padding-left: 38px; position: relative; }
+.code .ln::before { counter-increment: line; content: counter(line); position: absolute; left: 0; width: 26px; text-align: right; color: var(--muted); opacity: .55; }
+.code .ln.add { background: var(--good-soft); color: var(--text); }
+.code .ln.del { background: var(--bad-soft); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--bad) 60%, transparent); }
+.lock-note { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; background: var(--info-soft); color: var(--info); font-size: 12.5px; }
+
+/* ============================ providers ============================ */
+.prov-card { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.prov-card .head { display: flex; align-items: center; gap: 12px; }
+.prov-logo { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; font-weight: 700; color: #fff; font-size: 14px; flex: none; }
+.prov-card .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.prov-card .stat small { display: block; font-size: 11px; color: var(--muted); }
+.prov-card .stat b { font-size: 14px; font-variant-numeric: tabular-nums; }
+.catalog { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.cat-item { padding: 14px 12px; border-radius: 12px; border: 1px dashed var(--border-strong); background: transparent; cursor: pointer; text-align: left; display: flex; align-items: center; gap: 10px; transition: all var(--dur) var(--ease); }
+.cat-item:hover { border-style: solid; border-color: var(--accent); background: var(--accent-soft); }
+.cat-item .prov-logo { width: 28px; height: 28px; border-radius: 8px; font-size: 11px; }
+.cat-item span { font-size: 13px; font-weight: 550; }
+
+/* ============================ datasets ============================ */
+.drop {
+  border: 1.5px dashed var(--border-strong); border-radius: var(--radius-lg); padding: 26px; text-align: center;
+  background: repeating-linear-gradient(-45deg, transparent 0 10px, var(--grid) 10px 11px); transition: border-color var(--dur), background var(--dur);
+}
+.drop:hover, .drop.drag { border-color: var(--accent); background-color: var(--accent-soft); }
+.drop b { display: block; font-size: 14px; }
+.drop small { color: var(--muted); }
+.dist { display: flex; height: 8px; border-radius: 99px; overflow: hidden; margin-top: 8px; gap: 2px; }
+.dist i { display: block; height: 100%; }
+
+/* ============================ playground ============================ */
+.pg-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.pg-out { font-family: var(--font-mono); font-size: 12.5px; padding: 12px; border-radius: 10px; background: var(--bg-elev); border: 1px solid var(--border); min-height: 64px; white-space: pre-wrap; }
+.pg-meta { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 10px; }
+.pg-banner { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-radius: 12px; background: var(--warn-soft); color: var(--warn); font-size: 13px; margin-bottom: 16px; }
+
+/* ============================ overlays ============================ */
+.scrim { position: fixed; inset: 0; background: rgba(5, 6, 10, .55); backdrop-filter: blur(4px); z-index: 60; opacity: 0; pointer-events: none; transition: opacity var(--dur) var(--ease); }
+.scrim.on { opacity: 1; pointer-events: auto; }
+.drawer {
+  position: fixed; top: 0; right: 0; height: 100vh; width: min(640px, 100vw); z-index: 70; background: var(--bg-elev);
+  border-left: 1px solid var(--border); box-shadow: var(--shadow-pop); transform: translateX(102%); transition: transform .28s var(--ease);
+  display: flex; flex-direction: column;
+}
+.drawer.on { transform: none; }
+.drawer-head { display: flex; align-items: center; gap: 10px; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+.drawer-body { overflow-y: auto; padding: 20px; display: grid; gap: 18px; }
+.kv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.kv div small { display: block; font-size: 11.5px; color: var(--muted); }
+.kv div b { font-size: 13.5px; font-weight: 550; word-break: break-word; }
+.section-title { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: 8px; }
+.waterfall { display: grid; gap: 6px; }
+.wf-row { display: grid; grid-template-columns: 130px 1fr 64px; gap: 10px; align-items: center; font-size: 12px; }
+.wf-track { height: 10px; border-radius: 99px; background: var(--surface-2); position: relative; }
+.wf-bar { position: absolute; top: 0; bottom: 0; border-radius: 99px; background: var(--accent); }
+
+.modal {
+  position: fixed; left: 50%; top: 50%; z-index: 80; width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow-y: auto;
+  background: var(--bg-elev); border-radius: var(--radius-xl); box-shadow: var(--shadow-pop);
+  transform: translate(-50%, -46%) scale(.98); opacity: 0; pointer-events: none; transition: all .22s var(--ease);
+}
+.modal.on { transform: translate(-50%, -50%); opacity: 1; pointer-events: auto; }
+.modal.wide { width: min(780px, calc(100vw - 32px)); }
+.modal-head { padding: 20px 22px 0; display: flex; align-items: flex-start; gap: 12px; }
+.modal-head h2 { margin: 0; font-size: 18px; letter-spacing: -.02em; }
+.modal-head p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.modal-body { padding: 18px 22px; }
+.modal-foot { padding: 14px 22px 20px; display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--border); }
+
+.steps { display: flex; gap: 6px; margin: 4px 0 18px; }
+.steps i { flex: 1; height: 4px; border-radius: 99px; background: var(--surface-3); transition: background var(--dur); }
+.steps i.on { background: var(--accent); }
+.type-opt { padding: 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); text-align: left; cursor: pointer; transition: all var(--dur) var(--ease); }
+.type-opt:hover { border-color: var(--border-strong); }
+.type-opt.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.type-opt b { display: block; font-size: 13.5px; }
+.type-opt small { color: var(--muted); font-size: 12px; }
+
+.palette { top: 18%; transform: translate(-50%, -8px) scale(.98); width: min(620px, calc(100vw - 32px)); }
+.palette.on { transform: translate(-50%, 0); }
+.palette input { border: 0; border-bottom: 1px solid var(--border); border-radius: 0; height: 54px; padding: 0 20px; font-size: 15px; background: transparent; width: 100%; outline: none; }
+.pal-list { max-height: 360px; overflow-y: auto; padding: 8px; }
+.pal-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border-radius: 10px; border: 0; background: none; cursor: pointer; text-align: left; color: var(--text-2); }
+.pal-item svg { width: 16px; height: 16px; color: var(--muted); }
+.pal-item.sel, .pal-item:hover { background: var(--accent-soft); color: var(--text); }
+.pal-item small { margin-left: auto; color: var(--muted); font-size: 11.5px; }
+
+.toasts { position: fixed; right: 20px; bottom: 20px; z-index: 90; display: grid; gap: 8px; }
+.toast { min-width: 260px; max-width: 380px; display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-pop); font-size: 13px; animation: toastIn .3s var(--ease); }
+.toast svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
+@keyframes toastIn { from { opacity: 0; transform: translateY(8px) scale(.98) } to { opacity: 1; transform: none } }
+
+.menu-btn { display: none; }
+
+/* ============================ responsive ============================ */
+@media (max-width: 1180px) {
+  .g-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .g-main { grid-template-columns: minmax(0, 1fr); }
+  .pg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 860px) {
+  .app { grid-template-columns: 1fr; }
+  .sidebar { position: fixed; z-index: 75; width: 272px; transform: translateX(-102%); transition: transform .28s var(--ease); }
+  .app.nav-open .sidebar { transform: none; box-shadow: var(--shadow-pop); }
+  .menu-btn { display: grid; }
+  .content { padding: 20px 16px 56px; }
+  .topbar { padding: 0 16px; }
+  .g-3, .g-2, .studio, .pg-grid { grid-template-columns: minmax(0, 1fr); }
+  .card-head { flex-wrap: wrap; }
+  .top-actions .btn-primary span { display: none; }
+  .top-actions .btn-primary { width: 34px; padding: 0; }
+  .evidence { grid-template-columns: 1fr 1fr; }
+  .kv { grid-template-columns: 1fr 1fr; }
+  .status-pill .txt, .proto-chip, .crumbs .hide-sm { display: none; }
+  .page-head h1 { font-size: 22px; }
+  .verdict { grid-template-columns: auto 1fr; }
+  .verdict .actions { grid-column: 1 / -1; }
+  .provider-row { grid-template-columns: 1.4fr 1fr .8fr; }
+  .provider-row > :nth-child(4) { display: none; }
+}
+@media (max-width: 520px) {
+  .g-4 { grid-template-columns: minmax(0, 1fr); }
+  .search-box { min-width: 0; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-overview" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></symbol>
+    <symbol id="i-db" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+    <symbol id="i-term" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></symbol>
+    <symbol id="i-check-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 7 2 2 4-4M4 17l2 2 4-4M13 7h7M13 17h7"/></symbol>
+    <symbol id="i-flask" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7.5 15h9"/></symbol>
+    <symbol id="i-compare" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M6 9v6a3 3 0 0 0 3 3h6M18 15V9a3 3 0 0 0-3-3H9"/></symbol>
+    <symbol id="i-rocket" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15c-1.5 1.5-2 5-2 5s3.5-.5 5-2M14 4c3-1 6-1 6-1s0 3-1 6l-6 6-5-5z"/><circle cx="15" cy="9" r="1.5"/><path d="m9 10-4 1 3 3M14 15l-1 4-3-3"/></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
+    <symbol id="i-trace" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="17" cy="6" r="2"/><circle cx="14" cy="18" r="2"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21h4"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V4M4 4h12l-2 4 2 4H4"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14a6.5 6.5 0 0 1 3 6"/></symbol>
+    <symbol id="i-scroll" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h11v15a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-2h11v2a3 3 0 0 0 3 3M8 3a3 3 0 0 0-3 3v10M11 8h5M11 12h5"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></symbol>
+    <symbol id="i-scale" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 6-6 6 6"/></symbol>
+    <symbol id="i-arrow-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 10 6 6 6-6"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+  </defs>
+</svg>
+
+<div class="app" id="app">
+  <!-- ============================ SIDEBAR ============================ -->
+  <aside class="sidebar" aria-label="Primary">
+    <div class="brand">
+      <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m4 18 5-12 3 7 3-4 5 9"/></svg></div>
+      <div class="brand-text"><div class="brand-name">ModelXpert</div><div class="brand-sub">AI Engineering</div></div>
+    </div>
+    <button class="project-switch" data-open="palette" aria-label="Switch project">
+      <span class="project-dot"></span>
+      <span class="meta"><span class="name">Support Ticket Routing</span><span class="env">Development · Flagsmith</span></span>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 9 4-4 4 4M8 15l4 4 4-4"/></svg>
+    </button>
+    <button class="search-trigger" data-open="palette"><svg width="15" height="15"><use href="#i-search"/></svg><span>Search or jump to…</span><span class="kbd">⌘K</span></button>
+    <nav class="nav" id="nav"></nav>
+    <div class="side-foot">
+      <div class="avatar">AK</div>
+      <div class="meta"><b>Akshith</b><small>Owner</small></div>
+      <button class="icon-btn" id="collapse" title="Collapse sidebar" aria-label="Collapse sidebar"><svg><use href="#i-panel"/></svg></button>
+    </div>
+  </aside>
+
+  <!-- ============================ MAIN ============================ -->
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="menu" aria-label="Open navigation"><svg><use href="#i-menu"/></svg></button>
+      <div class="crumbs"><span class="hide-sm">Support Ticket Routing</span><span class="hide-sm">/</span><b id="crumb">Overview</b></div>
+      <div class="top-actions">
+        <span class="proto-chip" title="Static design prototype populated with representative sample data">Prototype · sample data</span>
+        <span class="status-pill"><span class="pulse"></span><span class="txt">Flagsmith connected</span></span>
+        <button class="icon-btn" data-open="palette" aria-label="Search"><svg><use href="#i-search"/></svg></button>
+        <button class="icon-btn" id="theme" aria-label="Toggle theme"><svg><use href="#i-sun"/></svg></button>
+        <button class="btn btn-primary btn-sm" data-open="wizard"><svg><use href="#i-plus"/></svg><span>New experiment</span></button>
+      </div>
+    </header>
+
+    <main class="content" id="content">
+
+      <!-- ============================ OVERVIEW ============================ -->
+      <section class="view" data-view="overview" aria-labelledby="h-overview">
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">Friday, 28 November · last 7 days</div>
+            <h1 id="h-overview">Good evening, Akshith</h1>
+            <p>Two experiments have strong evidence and are waiting for a release decision. Production traffic is healthy across all providers.</p>
+          </div>
+          <div class="seg" role="tablist" aria-label="Period"><button class="on">7 days</button><button>30 days</button><button>90 days</button></div>
+        </div>
+
+        <div class="grid g-4">
+          <div class="card kpi"><div class="label">Requests</div><div class="value">1,284</div><div class="delta good"><svg width="12" height="12"><use href="#i-arrow-up"/></svg>18.4% vs prior week</div><svg class="spark" data-spark="38,44,41,52,58,61,70,88" data-color="accent"></svg></div>
+          <div class="card kpi"><div class="label">Task success</div><div class="value">94.2<small>%</small></div><div class="delta good"><svg width="12" height="12"><use href="#i-arrow-up"/></svg>5.2 pts</div><svg class="spark" data-spark="86,87,88,88,90,91,93,94" data-color="good"></svg></div>
+          <div class="card kpi"><div class="label">Known spend</div><div class="value">$0.084</div><div class="foot"><span class="warn">142 requests unpriced</span> · never counted as $0</div><svg class="spark" data-spark="5,7,6,9,11,10,12,14" data-color="info"></svg></div>
+          <div class="card kpi"><div class="label">Median latency</div><div class="value">612<small>ms</small></div><div class="delta good"><svg width="12" height="12"><use href="#i-arrow-down"/></svg>84 ms faster</div><svg class="spark" data-spark="720,700,690,680,660,640,630,612" data-color="warn" data-invert="1"></svg></div>
+        </div>
+
+        <div class="grid g-main mt">
+          <div class="card chart-card">
+            <div class="card-head">
+              <div><h3>Requests over time</h3><p>Experiment, gateway and playground traffic, split by outcome</p></div>
+              <div class="legend"><span><i style="background:var(--accent)"></i>Requests</span><span><i style="background:var(--good)"></i>Passed</span></div>
+            </div>
+            <div class="card-body"><svg id="area-chart" viewBox="0 0 720 240" class="forest" role="img" aria-label="Requests over time"></svg></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h3>Active experiments</h3><p>Flagsmith-assigned, live progress</p></div><button class="btn btn-quiet btn-sm" data-go="experiments">View all</button></div>
+            <div class="card-body" id="ov-experiments"></div>
+          </div>
+        </div>
+
+        <div class="grid g-2 mt">
+          <div class="card">
+            <div class="card-head"><div><h3>Decision feed</h3><p>What needs a human next</p></div></div>
+            <div class="card-body">
+              <div class="feed-item"><div class="feed-ico b-good"><svg><use href="#i-trophy"/></svg></div><div><b>Invoice prompt v2 is ready to release</b><p>98.3% chance to beat control · 55 / 56 fully correct · awaiting admin approval</p></div></div>
+              <div class="feed-item"><div class="feed-ico b-info"><svg><use href="#i-scale"/></svg></div><div><b>Ticket routing: no winner — keep the cheaper model</b><p>All three models ≈ 98% accurate; gpt-oss-120b costs 2× for no lift</p></div></div>
+              <div class="feed-item"><div class="feed-ico b-warn"><svg><use href="#i-alert"/></svg></div><div><b>qwen3.8-27b has no published price</b><p>Cost shown as unknown and excluded from guardrail comparisons</p></div></div>
+              <div class="feed-item"><div class="feed-ico b-accent"><svg><use href="#i-eye"/></svg></div><div><b>3 outputs waiting in the review queue</b><p>Inconclusive evaluations from the meeting-notes experiment</p></div></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h3>Usage by model</h3><p>Requests, success and known cost</p></div><button class="btn btn-quiet btn-sm" data-go="providers">Providers</button></div>
+            <div class="card-body">
+              <div class="provider-row muted" style="font-size:11.5px;text-transform:uppercase;letter-spacing:.04em"><span>Model</span><span>Success</span><span>Requests</span><span>Cost</span></div>
+              <div class="provider-row"><span class="model-chip"><span class="model-ico" style="background:#f55036">G</span>gpt-oss-20b</span><span><div class="meter good"><i style="width:91%"></i></div></span><span class="mono">642</span><span class="mono">$0.031</span></div>
+              <div class="provider-row"><span class="model-chip"><span class="model-ico" style="background:#f55036">G</span>gpt-oss-120b</span><span><div class="meter good"><i style="width:96%"></i></div></span><span class="mono">412</span><span class="mono">$0.053</span></div>
+              <div class="provider-row"><span class="model-chip"><span class="model-ico" style="background:#7c5cff">Q</span>qwen3.8-27b</span><span><div class="meter good"><i style="width:98%"></i></div></span><span class="mono">230</span><span class="mono warn">unknown</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================ EXPERIMENTS ============================ -->
+      <section class="view" data-view="experiments" aria-labelledby="h-exps">
+        <div class="page-head">
+          <div><div class="eyebrow"><svg width="14" height="14"><use href="#i-flask"/></svg>Experiment</div><h1 id="h-exps">Experiments</h1><p>Randomized A/B/n tests. Flagsmith assigns every input to exactly one configuration, and its Bayesian engine decides who's ahead.</p></div>
+          <button class="btn btn-primary" data-open="wizard"><svg><use href="#i-plus"/></svg>New experiment</button>
+        </div>
+        <div class="row" style="margin-bottom:14px">
+          <div class="chips" id="exp-filters"></div>
+          <div class="spacer"></div>
+          <div class="search-box"><svg><use href="#i-search"/></svg><input class="input" id="exp-search" placeholder="Search experiments…" aria-label="Search experiments"></div>
+        </div>
+        <div class="card"><div class="table-wrap"><table class="t"><thead><tr><th>Experiment</th><th>Type</th><th>Variants</th><th>Progress</th><th>Best chance</th><th>Status</th></tr></thead><tbody id="exp-rows"></tbody></table></div></div>
+      </section>
+
+      <!-- ============================ EXPERIMENT DETAIL ============================ -->
+      <section class="view" data-view="experiment" aria-labelledby="h-exp">
+        <div class="hero">
+          <div class="row"><span class="badge b-accent">Prompt vs Prompt</span><span class="badge b-info b-live"><span class="dot"></span>Analysing</span><span class="mono muted" style="font-size:12px">flag · mx_exp_invoice_extraction_e4a6</span><div class="spacer"></div>
+            <button class="btn btn-ghost btn-sm" data-toast="Results refreshed from Flagsmith"><svg><use href="#i-pulse"/></svg>Refresh results</button>
+            <button class="btn btn-primary btn-sm" data-go="deployments"><svg><use href="#i-rocket"/></svg>Request release</button></div>
+          <h1 id="h-exp">Invoice extraction prompt comparison</h1>
+          <div class="hyp"><b>Hypothesis</b> — On gpt-oss-20b, extractor prompt v2 (explicit schema, date and amount formats, tax and total rules) raises the share of invoices extracted fully correctly by at least 10% relative to the key-list-only prompt v1.</div>
+          <div class="meta-row"><span>Dataset <b>GST invoices v1 · 120 PDFs</b></span><span>Suite <b>Invoice field accuracy</b></span><span>Rollout <b>100%</b></span><span>Started <b>27 Nov, 22:34</b></span><span>Events <b>569 delivered · 0 pending</b></span></div>
+        </div>
+
+        <div class="verdict good mt">
+          <div class="v-ico"><svg width="22" height="22"><use href="#i-trophy"/></svg></div>
+          <div><h3>Evidence supports promoting prompt_v2</h3><p>98.3% chance to beat control · lift +1,157% · 95% credible interval +90% to +2,224%</p>
+            <div class="note"><svg width="13" height="13"><use href="#i-lock"/></svg>Recommendation only — releasing requires an admin's approval.</div></div>
+          <div class="actions row"><button class="btn btn-ghost btn-sm" data-tab-jump="integrity">View integrity checks</button></div>
+        </div>
+
+        <div class="grid g-2 mt" id="variant-cards"></div>
+
+        <div class="tabs" role="tablist" id="exp-tabs">
+          <button class="tab on" data-tab="results">Results</button>
+          <button class="tab" data-tab="categories">Categories</button>
+          <button class="tab" data-tab="integrity">Integrity<span class="count">5/5</span></button>
+          <button class="tab" data-tab="metrics">AI metrics</button>
+          <button class="tab" data-tab="traces">Traces<span class="count">120</span></button>
+        </div>
+
+        <div class="tab-panel on" data-panel="results">
+          <div class="grid g-main">
+            <div class="card">
+              <div class="card-head"><div><h3>Task success · credible intervals</h3><p>Computed by Flagsmith Experimentation (Bayesian). The bar shows the 95% interval of the lift vs control.</p></div></div>
+              <div class="card-body"><svg id="forest" viewBox="0 0 640 170" class="forest" role="img" aria-label="Lift with credible intervals"></svg></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><div><h3>Guardrails</h3><p>Should not increase</p></div></div>
+              <div class="card-body" style="display:grid;gap:14px">
+                <div><div class="row"><span class="text-2">Model latency (mean)</span><span class="spacer"></span><span class="mono">710 → 783 ms</span></div><div class="meter warn mt" style="margin-top:6px"><i style="width:55%"></i></div><small class="muted">+10% · within the 8 s P95 guardrail</small></div>
+                <div><div class="row"><span class="text-2">Cost per request</span><span class="spacer"></span><span class="mono">$0.000069 → $0.000108</span></div><div class="meter warn" style="margin-top:6px"><i style="width:62%"></i></div><small class="muted">+57% · longer prompt; a trade-off for the approver</small></div>
+                <div><div class="row"><span class="text-2">Errors</span><span class="spacer"></span><span class="mono">0 → 0</span></div><div class="meter good" style="margin-top:6px"><i style="width:2%"></i></div><small class="muted">No provider failures in either arm</small></div>
+              </div>
+            </div>
+          </div>
+          <div class="card mt"><div class="table-wrap"><table class="t">
+            <thead><tr><th>Variant</th><th>Exposed</th><th>Successes</th><th>Success rate</th><th>Lift</th><th>95% interval</th><th>Chance to beat control</th></tr></thead>
+            <tbody>
+              <tr><td><span class="mono">control</span> <span class="badge b-outline">baseline</span></td><td class="mono">64</td><td class="mono">5</td><td><div class="row" style="gap:8px"><span class="mono" style="width:46px">7.8%</span><div class="meter bad" style="width:120px"><i style="width:7.8%"></i></div></div></td><td class="muted">—</td><td class="muted">—</td><td class="muted">—</td></tr>
+              <tr><td><span class="mono">prompt_v2</span> <span class="badge b-good">winner</span></td><td class="mono">56</td><td class="mono">55</td><td><div class="row" style="gap:8px"><span class="mono" style="width:46px">98.2%</span><div class="meter good" style="width:120px"><i style="width:98.2%"></i></div></div></td><td class="mono good">+1,157%</td><td class="mono">+90% … +2,224%</td><td><b class="good">98.3%</b></td></tr>
+            </tbody></table></div></div>
+        </div>
+
+        <div class="tab-panel" data-panel="categories">
+          <div class="card"><div class="card-head"><div><h3>Success by invoice layout and complexity</h3><p>Where each variant wins or fails. Small cells are noisy — use them to locate problems, not as verdicts.</p></div><div class="seg" id="cat-seg"><button class="on" data-cat="layout">Layout</button><button data-cat="complexity">Complexity</button></div></div>
+            <div class="card-body"><table class="heat" id="heat"></table></div></div>
+        </div>
+
+        <div class="tab-panel" data-panel="integrity">
+          <div class="integrity-list">
+            <div class="check"><div class="ci b-good"><svg><use href="#i-check"/></svg></div><div><b>Sample-ratio check passed</b><p>Observed split 64 / 56 is consistent with the 50 / 50 allocation.</p></div></div>
+            <div class="check"><div class="ci b-good"><svg><use href="#i-check"/></svg></div><div><b>Input balance</b><p>Layout and complexity mix are comparable across variants (χ² p = 0.81, standardized difference 0.01).</p></div></div>
+            <div class="check"><div class="ci b-good"><svg><use href="#i-check"/></svg></div><div><b>Event delivery</b><p>569 of 569 events reached Flagsmith; 35 were redelivered after a transient outage.</p></div></div>
+            <div class="check"><div class="ci b-good"><svg><use href="#i-check"/></svg></div><div><b>Reporting threshold reached</b><p>≥ 50 identities and ≥ 5 conversions per variant — results are displayed, which is not a significance guarantee.</p></div></div>
+            <div class="check"><div class="ci b-warn"><svg><use href="#i-alert"/></svg></div><div><b>6 duplicate executions excluded</b><p>An overlapping worker restart processed 6 invoices twice. First results kept; a run lock now prevents this.</p></div></div>
+          </div>
+        </div>
+
+        <div class="tab-panel" data-panel="metrics">
+          <div class="card"><div class="table-wrap"><table class="t">
+            <thead><tr><th>Metric</th><th>control</th><th>prompt_v2</th></tr></thead>
+            <tbody>
+              <tr><td class="text-2">Passed / failed / unknown / errors</td><td class="mono">5 / 59 / 0 / 0</td><td class="mono">55 / 1 / 0 / 0</td></tr>
+              <tr><td class="text-2">Schema validity</td><td class="mono">21.9%</td><td class="mono">100%</td></tr>
+              <tr><td class="text-2">Latency P50 / P95</td><td class="mono">690 / 956 ms</td><td class="mono">741 / 1,489 ms</td></tr>
+              <tr><td class="text-2">Tokens in / out</td><td class="mono">17,984 / 7,232</td><td class="mono">35,952 / 10,640</td></tr>
+              <tr><td class="text-2">Cost per successful task</td><td class="mono">$0.000878</td><td class="mono good">$0.000110</td></tr>
+              <tr><td class="text-2">Retries (rate limits)</td><td class="mono">53</td><td class="mono">107</td></tr>
+            </tbody></table></div></div>
+        </div>
+
+        <div class="tab-panel" data-panel="traces">
+          <div class="row" style="margin-bottom:12px"><div class="chips" id="trace-filters"></div></div>
+          <div class="card"><div class="table-wrap"><table class="t"><thead><tr><th>Trace</th><th>Input</th><th>Variant</th><th>Status</th><th>Latency</th><th>Cost</th><th>Events</th></tr></thead><tbody id="trace-rows"></tbody></table></div></div>
+        </div>
+      </section>
+
+      <!-- ============================ DEPLOYMENTS ============================ -->
+      <section class="view" data-view="deployments" aria-labelledby="h-dep">
+        <div class="page-head">
+          <div><div class="eyebrow"><svg width="14" height="14"><use href="#i-rocket"/></svg>Operate · Invoice Extraction</div><h1 id="h-dep">Deployment Center</h1><p>Route production traffic through Flagsmith. Every release needs a person; every change is reversible in one click.</p></div>
+          <div class="row"><button class="btn btn-ghost" data-toast="Flagsmith flags in sync">Sync with Flagsmith</button><button class="btn btn-primary" data-toast="Release request created">New release</button></div>
+        </div>
+
+        <div class="card card-pad">
+          <div class="row" style="margin-bottom:12px"><h3 style="margin:0;font-size:15px">Effective routing</h3><span class="badge b-good" id="route-badge"><span class="dot"></span>Canary · in sync</span><span class="spacer"></span><span class="mono muted" style="font-size:12px">mx_route_invoice_extraction</span></div>
+          <div class="route-bar" id="route-bar">
+            <div class="route-seg stable" id="seg-stable" style="flex-basis:75%"><b>Stable · extractor v1</b><small id="stable-pct">75%</small></div>
+            <div class="route-seg candidate" id="seg-cand" style="flex-basis:25%"><b>Candidate · extractor v2</b><small id="cand-pct">25%</small></div>
+          </div>
+          <div class="stages" id="stages"></div>
+          <div class="row mt-lg"><button class="btn btn-ghost btn-sm" id="stage-back">Roll back a stage</button><button class="btn btn-primary btn-sm" id="stage-next">Advance to next stage</button><span class="muted" style="font-size:12px">Stages advance only by an explicit, audited action.</span></div>
+        </div>
+
+        <div class="grid g-2 mt">
+          <div class="kill-card" id="kill-card">
+            <div class="k-ico"><svg width="20" height="20"><use href="#i-power"/></svg></div>
+            <div style="flex:1;min-width:0"><b style="font-weight:600">Emergency kill switch</b><div class="muted" style="font-size:12.5px">Force every request to the stable configuration within seconds. Flag: <span class="mono" style="word-break:break-all">mx_force_stable_invoice_extraction</span></div></div>
+            <button class="switch" id="kill" role="switch" aria-checked="false" aria-label="Kill switch"></button>
+          </div>
+          <div class="card card-pad">
+            <div class="row"><b style="font-weight:600">Gateway health · last hour</b><span class="spacer"></span><span class="badge b-good">Healthy</span></div>
+            <div class="evidence"><div class="ev"><small>Requests</small><b>312</b></div><div class="ev"><small>P95 latency</small><b>1.2 s</b></div><div class="ev"><small>Errors</small><b>0.3%</b></div></div>
+          </div>
+        </div>
+
+        <div class="grid g-main mt">
+          <div class="card">
+            <div class="card-head"><div><h3>Release requests</h3><p>Each request carries a frozen evidence snapshot from its experiment</p></div></div>
+            <div class="card-body" id="releases"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h3>History</h3><p>Audited deployment events</p></div></div>
+            <div class="card-body"><div class="timeline" id="timeline"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================ PROMPT STUDIO ============================ -->
+      <section class="view" data-view="prompts" aria-labelledby="h-prompts">
+        <div class="page-head">
+          <div><div class="eyebrow"><svg width="14" height="14"><use href="#i-spark"/></svg>Build</div><h1 id="h-prompts">Prompt Studio</h1><p>Versioned prompts with variables and few-shot examples. Published versions are immutable, so experiments stay reproducible.</p></div>
+          <button class="btn btn-primary" data-toast="Draft v3 created"><svg><use href="#i-plus"/></svg>New version</button>
+        </div>
+        <div class="studio">
+          <div class="card list-pane">
+            <div class="search-box" style="margin-bottom:8px"><svg><use href="#i-search"/></svg><input class="input" placeholder="Search templates" aria-label="Search templates"></div>
+            <button class="tmpl on"><b>Ticket router</b><small>2 versions · used by 6 configs</small></button>
+            <button class="tmpl"><b>Invoice extractor</b><small>2 versions · used by 4 configs</small></button>
+            <button class="tmpl"><b>Meeting summarizer</b><small>2 versions · used by 4 configs</small></button>
+          </div>
+          <div class="card card-pad">
+            <div class="row"><h3 style="margin:0;font-size:16px">Ticket router</h3><span class="badge b-good">published</span><span class="spacer"></span><div class="seg" id="prompt-mode"><button class="on" data-mode="edit">Editor</button><button data-mode="diff">Diff v1 → v2</button></div></div>
+            <div class="versions mt" id="versions">
+              <button class="ver on" data-v="2"><b>v2</b><small>Label definitions · 2 experiments</small></button>
+              <button class="ver" data-v="1"><b>v1</b><small>Label list only · 1 experiment</small></button>
+            </div>
+            <div class="lock-note mt"><svg width="16" height="16"><use href="#i-lock"/></svg>This version is published and used by a running experiment. Edit by creating a new version.</div>
+            <div class="mt"><div class="section-title">System prompt</div><div class="code" id="prompt-code"></div></div>
+            <div class="row mt"><span class="muted" style="font-size:12px">Variables</span><span class="badge b-accent mono">{{input}}</span><span class="badge b-outline mono">metadata.category</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================ PROVIDERS ============================ -->
+      <section class="view" data-view="providers" aria-labelledby="h-prov">
+        <div class="page-head">
+          <div><div class="eyebrow"><svg width="14" height="14"><use href="#i-plug"/></svg>Build</div><h1 id="h-prov">Model providers</h1><p>Connect any provider through one interface. Keys are encrypted at rest and never shown again.</p></div>
+        </div>
+        <div class="grid g-3">
+          <div class="card prov-card hover">
+            <div class="head"><div class="prov-logo" style="background:#f55036">G</div><div style="flex:1"><b>Groq</b><div class="muted" style="font-size:12px">3 models · key ••••7Qx</div></div><span class="badge b-good"><span class="dot"></span>Healthy</span></div>
+            <div class="stats"><div class="stat"><small>Requests</small><b>1,284</b></div><div class="stat"><small>Error rate</small><b>0.1%</b></div><div class="stat"><small>Known cost</small><b>$0.084</b></div></div>
+            <div class="row"><button class="btn btn-ghost btn-sm" data-toast="gpt-oss-20b answered in 412 ms">Test connection</button><button class="btn btn-quiet btn-sm">Manage models</button></div>
+          </div>
+          <div class="card prov-card hover">
+            <div class="head"><div class="prov-logo" style="background:#111">O</div><div style="flex:1"><b>Ollama (local)</b><div class="muted" style="font-size:12px">localhost:11434 · no models pulled</div></div><span class="badge b-warn">Idle</span></div>
+            <div class="stats"><div class="stat"><small>Requests</small><b>0</b></div><div class="stat"><small>Error rate</small><b>—</b></div><div class="stat"><small>Cost</small><b>$0 local</b></div></div>
+            <div class="row"><button class="btn btn-ghost btn-sm" data-toast="Discovered 0 models">Discover models</button></div>
+          </div>
+          <div class="card prov-card" style="justify-content:center;align-items:center;text-align:center;border-style:dashed">
+            <div class="prov-logo" style="background:var(--accent-soft);color:var(--accent)"><svg width="18" height="18"><use href="#i-plus"/></svg></div>
+            <b>Connect a provider</b><span class="muted" style="font-size:12.5px">OpenAI, Gemini, Anthropic and 9 more</span>
+          </div>
+        </div>
+        <div class="card mt"><div class="card-head"><div><h3>Catalog</h3><p>Pick a provider to connect — the same provider can be connected more than once</p></div></div>
+          <div class="card-body"><div class="catalog" id="catalog"></div></div></div>
+      </section>
+
+      <!-- ============================ DATASETS ============================ -->
+      <section class="view" data-view="datasets" aria-labelledby="h-ds">
+        <div class="page-head">
+          <div><div class="eyebrow"><svg width="14" height="14"><use href="#i-db"/></svg>Build</div><h1 id="h-ds">Datasets</h1><p>Versioned evaluation data. Freeze a version to run experiments on it — frozen versions never change.</p></div>
+          <button class="btn btn-primary" data-toast="Dataset created"><svg><use href="#i-plus"/></svg>New dataset</button>
+        </div>
+        <div class="grid g-main">
+          <div class="card"><div class="table-wrap"><table class="t">
+            <thead><tr><th>Dataset</th><th>Version</th><th>Samples</th><th>Complexity mix</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr class="clickable"><td><div class="cell-title">Support tickets</div><div class="cell-sub">8 routing labels · email, chat, web form</div></td><td class="mono">v1</td><td class="mono">400</td><td style="min-width:140px"><div class="dist"><i style="width:43%;background:var(--good)"></i><i style="width:29%;background:var(--warn)"></i><i style="width:28%;background:var(--bad)"></i></div></td><td><span class="badge b-info"><svg width="11" height="11"><use href="#i-lock"/></svg>frozen</span></td></tr>
+              <tr class="clickable"><td><div class="cell-title">GST invoices</div><div class="cell-sub">PDF · classic, receipt, split CGST/SGST layouts</div></td><td class="mono">v1</td><td class="mono">120</td><td><div class="dist"><i style="width:35%;background:var(--good)"></i><i style="width:54%;background:var(--warn)"></i><i style="width:11%;background:var(--bad)"></i></div></td><td><span class="badge b-info"><svg width="11" height="11"><use href="#i-lock"/></svg>frozen</span></td></tr>
+              <tr class="clickable"><td><div class="cell-title">Meeting transcripts</div><div class="cell-sub">Decisions, owners and deadlines as expected keywords</div></td><td class="mono">v1</td><td class="mono">120</td><td><div class="dist"><i style="width:35%;background:var(--good)"></i><i style="width:40%;background:var(--warn)"></i><i style="width:25%;background:var(--bad)"></i></div></td><td><span class="badge b-info"><svg width="11" height="11"><use href="#i-lock"/></svg>frozen</span></td></tr>
+              <tr class="clickable"><td><div class="cell-title">Human review corrections</div><div class="cell-sub">Approved outputs from the review queue</div></td><td class="mono">v1</td><td class="mono">7</td><td><div class="dist"><i style="width:100%;background:var(--surface-3)"></i></div></td><td><span class="badge b-outline">draft</span></td></tr>
+            </tbody></table></div></div>
+          <div class="drop" id="drop" tabindex="0" role="button" aria-label="Import samples">
+            <svg width="28" height="28" style="color:var(--accent)"><use href="#i-upload"/></svg>
+            <b class="mt">Drop files to import</b>
+            <small>JSONL · CSV / XLSX with column mapping · ZIP of PDFs or images · DOCX</small>
+            <div class="row" style="justify-content:center;margin-top:14px"><span class="badge b-outline">Duplicates skipped</span><span class="badge b-outline">Metadata kept</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================ PLAYGROUND ============================ -->
+      <section class="view" data-view="playground" aria-labelledby="h-pg">
+        <div class="page-head">
+          <div><div class="eyebrow"><svg width="14" height="14"><use href="#i-term"/></svg>Build</div><h1 id="h-pg">Playground</h1><p>Run one input through several configurations side by side.</p></div>
+          <button class="btn btn-primary" id="pg-run"><svg><use href="#i-play"/></svg>Run all</button>
+        </div>
+        <div class="pg-banner"><svg width="16" height="16"><use href="#i-info"/></svg><span><b>Paired comparison, not an experiment.</b> Nothing here is sent to Flagsmith or counted as experiment evidence.</span></div>
+        <label class="field"><span>Input</span><textarea class="input" rows="3" id="pg-input">Honestly impressed: three different amounts on three invoices for the same Pro plan. I'm not asking for a refund, I just want someone to explain what we're actually paying for.</textarea><small>Expected label: <span class="mono">billing</span> · complexity: hard</small></label>
+        <div class="pg-grid mt" id="pg-grid"></div>
+      </section>
+
+      <!-- ============================ TRACES ============================ -->
+      <section class="view" data-view="traces" aria-labelledby="h-tr">
+        <div class="page-head"><div><div class="eyebrow"><svg width="14" height="14"><use href="#i-trace"/></svg>Operate</div><h1 id="h-tr">Request traces</h1><p>Every model call — experiment, gateway and playground — with routing, evaluations and Flagsmith event delivery.</p></div></div>
+        <div class="card"><div class="table-wrap"><table class="t"><thead><tr><th>Trace</th><th>Source</th><th>Routing</th><th>Configuration</th><th>Status</th><th>Latency</th><th>Cost</th></tr></thead><tbody id="all-traces"></tbody></table></div></div>
+      </section>
+
+      <!-- generic placeholder for other modules -->
+      <section class="view" data-view="placeholder"><div class="card card-pad" style="text-align:center;padding:56px 24px"><div class="prov-logo" style="margin:0 auto 14px;background:var(--accent-soft);color:var(--accent)"><svg width="18" height="18"><use href="#i-layers"/></svg></div><h2 style="margin:0 0 6px;letter-spacing:-.02em" id="ph-title">Module</h2><p class="muted" style="margin:0 auto;max-width:440px">This module follows the same patterns shown in Overview, Experiments, Deployments and Prompt Studio — cards, tables, drawers and the evidence-first layout.</p></div></section>
+    </main>
+  </div>
+</div>
+
+<!-- ============================ OVERLAYS ============================ -->
+<div class="scrim" id="scrim"></div>
+
+<aside class="drawer" id="drawer" aria-label="Trace detail" aria-hidden="true">
+  <div class="drawer-head"><span class="mono" id="d-id">trc_…</span><span id="d-status"></span><span class="spacer"></span><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-x"/></svg></button></div>
+  <div class="drawer-body">
+    <div class="kv" id="d-kv"></div>
+    <div><div class="section-title">Timeline</div><div class="waterfall" id="d-wf"></div></div>
+    <div><div class="section-title">Input</div><div class="code" id="d-input"></div></div>
+    <div><div class="section-title">Model output vs expected</div><div class="grid g-2"><div class="code" id="d-out"></div><div class="code" id="d-exp"></div></div></div>
+    <div><div class="section-title">Flagsmith events</div><div id="d-events" style="display:grid;gap:6px"></div></div>
+  </div>
+</aside>
+
+<div class="modal" id="confirm-kill" role="dialog" aria-modal="true" aria-labelledby="ck-title">
+  <div class="modal-head"><div class="feed-ico b-bad" style="width:40px;height:40px"><svg><use href="#i-power"/></svg></div><div><h2 id="ck-title">Turn on the kill switch?</h2><p>All new requests go to <b>extractor v1</b> immediately. The candidate stays configured, so you can turn it back on later.</p></div></div>
+  <div class="modal-body"><label class="field"><span>Reason (required, audited)</span><input class="input" id="kill-reason" placeholder="e.g. spike in schema failures after release"></label></div>
+  <div class="modal-foot"><button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-danger" id="kill-confirm">Turn on kill switch</button></div>
+</div>
+
+<div class="modal wide" id="wizard" role="dialog" aria-modal="true" aria-labelledby="wz-title">
+  <div class="modal-head"><div style="flex:1"><h2 id="wz-title">New experiment</h2><p id="wz-sub">Step 1 of 4 · What are you comparing?</p></div><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-x"/></svg></button></div>
+  <div class="modal-body">
+    <div class="steps" id="wz-steps"><i class="on"></i><i></i><i></i><i></i></div>
+    <div data-step="1">
+      <div class="grid g-3">
+        <button class="type-opt" data-type><b>Prompt vs Prompt</b><small>Same model, different prompt versions</small></button>
+        <button class="type-opt on" data-type><b>Model vs Model</b><small>Same prompt, different models</small></button>
+        <button class="type-opt" data-type><b>Model + Prompt</b><small>Whole configurations compared</small></button>
+      </div>
+      <label class="field mt"><span>Hypothesis</span><textarea class="input" rows="3">With the same routing prompt, gpt-oss-120b routes tickets more accurately than gpt-oss-20b by at least 3% relative, without pushing P95 latency above 3 s.</textarea><small>Write it before you see results: change, metric, size.</small></label>
+    </div>
+    <div data-step="2" hidden>
+      <label class="field"><span>Frozen dataset version</span><select class="input"><option>Support tickets v1 · 400 samples · frozen</option></select><small>Only frozen versions can be used, so the experiment is reproducible.</small></label>
+      <div class="grid g-2 mt"><label class="field"><span>Control</span><select class="input"><option>gpt-oss-20b · router v1</option></select></label><label class="field"><span>Challenger</span><select class="input"><option>gpt-oss-120b · router v1</option></select></label></div>
+    </div>
+    <div data-step="3" hidden>
+      <label class="field"><span>Evaluation suite</span><select class="input"><option>Routing accuracy (classification)</option></select><small>Frozen with the experiment and applied identically to every variant.</small></label>
+      <div class="grid g-2 mt"><label class="field"><span>P95 latency guardrail</span><input class="input" value="3000 ms"></label><label class="field"><span>Minimum meaningful lift</span><input class="input" value="3%"></label></div>
+    </div>
+    <div data-step="4" hidden>
+      <div class="integrity-list">
+        <div class="check"><div class="ci b-good"><svg><use href="#i-check"/></svg></div><div><b>Variants match Model vs Model</b><p>Same prompt version, different models</p></div></div>
+        <div class="check"><div class="ci b-good"><svg><use href="#i-check"/></svg></div><div><b>Both models respond</b><p>gpt-oss-20b 412 ms · gpt-oss-120b 486 ms</p></div></div>
+        <div class="check"><div class="ci b-good"><svg><use href="#i-check"/></svg></div><div><b>Flagsmith accepts events</b><p>Warehouse connected · test event 202</p></div></div>
+        <div class="check"><div class="ci b-warn"><svg><use href="#i-alert"/></svg></div><div><b>~200 inputs per variant</b><p>Above the reporting threshold — not a significance guarantee.</p></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-foot"><button class="btn btn-quiet" id="wz-back">Back</button><span class="spacer"></span><button class="btn btn-primary" id="wz-next">Continue</button></div>
+</div>
+
+<div class="modal palette" id="palette" role="dialog" aria-modal="true" aria-label="Command palette">
+  <input id="pal-input" placeholder="Search pages, experiments, actions…" aria-label="Search" autocomplete="off">
+  <div class="pal-list" id="pal-list"></div>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script>
+/* ================================================================
+   Data (representative sample data for the prototype)
+   ================================================================ */
+const NAV = [
+  { group: "Workspace", items: [["overview", "Overview", "i-overview"], ["projects", "Projects", "i-box"]] },
+  { group: "Build", items: [["providers", "Model providers", "i-plug"], ["prompts", "Prompt Studio", "i-spark"], ["configurations", "AI configurations", "i-layers"], ["datasets", "Datasets", "i-db"], ["playground", "Playground", "i-term"]] },
+  { group: "Experiment", items: [["evaluators", "Evaluators", "i-check-list"], ["experiments", "Experiments", "i-flask", "3", true], ["comparisons", "Comparisons", "i-compare"]] },
+  { group: "Operate", items: [["deployments", "Deployments", "i-rocket"], ["gateway", "AI gateway", "i-pulse"], ["traces", "Request traces", "i-trace"], ["reviews", "Review queue", "i-eye", "3"], ["alerts", "Alerts", "i-bell"]] },
+  { group: "Manage", items: [["integrations", "Integrations", "i-flag"], ["api-keys", "API keys", "i-key"], ["team", "Team", "i-users"], ["audit-logs", "Audit log", "i-scroll"], ["settings", "Settings", "i-gear"]] },
+];
+const BUILT = new Set(["overview", "experiments", "experiment", "deployments", "prompts", "providers", "datasets", "playground", "traces"]);
+
+const EXPERIMENTS = [
+  { id: "inv", name: "Invoice extraction prompt comparison", hyp: "Prompt v2 raises fully correct extractions by ≥ 10%", type: "Prompt vs Prompt", variants: ["control 50%", "prompt_v2 50%"], done: 120, total: 120, best: 0.983, status: "analysing", verdict: "win" },
+  { id: "meet", name: "Meeting notes configuration comparison", hyp: "Structured notes cover decisions in ≥ 15% more meetings", type: "Model + Prompt", variants: ["control 50%", "structured_120b 50%"], done: 120, total: 120, best: 0.999, status: "analysing", verdict: "win" },
+  { id: "tix", name: "Ticket routing model comparison", hyp: "gpt-oss-120b routes ≥ 3% better than gpt-oss-20b", type: "Model vs Model", variants: ["control 34%", "gpt_oss_120b 33%", "qwen3_27b 33%"], done: 400, total: 400, best: 0.424, status: "analysing", verdict: "none" },
+  { id: "tone", name: "Support reply tone A/B", hyp: "Empathetic opener increases accepted answers by ≥ 5%", type: "Prompt vs Prompt", variants: ["control 50%", "empathetic 50%"], done: 182, total: 300, best: 0.71, status: "running", verdict: "pending" },
+  { id: "rag", name: "Retrieval depth: top-3 vs top-8", hyp: "More context reduces unknown answers without a latency hit", type: "Model + Prompt", variants: ["control 50%", "top8 50%"], done: 0, total: 250, best: null, status: "draft", verdict: "pending" },
+];
+
+const TRACES = [
+  ["trc_e26c8b51", "INV-0011 · Sharma Logistics", "control", "failed", 1506, 0.000055],
+  ["trc_2a1943eb", "INV-0042 · Apex Cloud Services", "prompt_v2", "passed", 748, 0.000102],
+  ["trc_dde49781", "INV-0007 · Nova Components", "prompt_v2", "passed", 1058, 0.000105],
+  ["trc_0b1f52bb", "INV-0093 · Kaveri Textiles", "prompt_v2", "passed", 786, 0.000105],
+  ["trc_50eaf7c8", "INV-0018 · Orbit Print House", "control", "failed", 498, 0.000055],
+  ["trc_a32a3a9c", "INV-0064 · Bluewave Packaging", "control", "passed", 522, 0.000055],
+  ["trc_77c01e2d", "INV-0101 · Malabar Spices", "prompt_v2", "failed", 1489, 0.000111],
+  ["trc_9f3a0c11", "INV-0030 · Vertex Engineering", "control", "failed", 690, 0.000068],
+];
+
+const CATS = {
+  layout: { rows: ["Classic", "Receipt", "Split CGST/SGST"], data: [[0, 1.0], [0.25, 1.0], [0, 0.955]], n: [[23, 20], [20, 19], [22, 22]] },
+  complexity: { rows: ["Easy", "Medium", "Hard"], data: [[0.136, 1.0], [0.054, 1.0], [0, 0.875]], n: [[22, 23], [37, 30], [6, 8]] },
+};
+
+const CATALOG = [["OpenAI", "#10a37f"], ["Gemini", "#4285f4"], ["Anthropic", "#d97757"], ["xAI", "#111"], ["DeepSeek", "#4d6bfe"], ["Groq", "#f55036"], ["Mistral", "#fa520f"], ["OpenRouter", "#6467f2"], ["Ollama", "#222"], ["Bedrock", "#ff9900"], ["Azure", "#0078d4"], ["Custom", "#6b7084"]];
+
+const PROMPTS = {
+  1: "You route customer support tickets. Reply with exactly one label from this list and nothing else:\nbilling, technical_issue, account_access, shipping, refund_request, feature_request, cancellation, general_inquiry",
+  2: "You are a support-ticket router. Decide which team must act on the customer's main request.\n\nLabels (reply with exactly one, lowercase, nothing else):\n- billing: questions or disputes about charges, invoices, prices or fees\n- technical_issue: the product is not working correctly\n- account_access: the customer cannot sign in or recover access\n- shipping: delivery status, delays, wrong address, missing items\n- refund_request: the customer explicitly wants money back\n- feature_request: a suggestion for new functionality\n- cancellation: stop a subscription, contract or account\n- general_inquiry: questions before purchase, policies, hours\n\nRules: focus on what the customer wants done, not topics mentioned in passing.\nTicket: {{input}}",
+};
+
+/* ================================================================
+   Helpers
+   ================================================================ */
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const icon = (id, cls = "") => `<svg class="${cls}" width="16" height="16"><use href="#${id}"/></svg>`;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function toast(msg, tone = "good") {
+  const t = document.createElement("div");
+  t.className = "toast";
+  t.innerHTML = `${icon(tone === "bad" ? "i-alert" : "i-check")}<span>${esc(msg)}</span>`;
+  t.querySelector("svg").style.color = `var(--${tone})`;
+  $("#toasts").appendChild(t);
+  setTimeout(() => { t.style.transition = "opacity .3s"; t.style.opacity = "0"; setTimeout(() => t.remove(), 300); }, 2800);
+}
+
+function statusBadge(s) {
+  const map = { passed: "b-good", failed: "b-bad", error: "b-bad", unknown: "b-warn", running: "b-info b-live", analysing: "b-accent", draft: "b-outline", completed: "b-good", delivered: "b-good" };
+  return `<span class="badge ${map[s] || ""}"><span class="dot"></span>${s}</span>`;
+}
+
+/* ================================================================
+   Navigation & routing
+   ================================================================ */
+function renderNav() {
+  $("#nav").innerHTML = NAV.map((g) => `
+    <div class="nav-group"><div class="nav-label">${g.group}</div>
+    ${g.items.map(([id, label, ic, count, live]) => `<button class="nav-item" data-go="${id}" title="${label}">${icon(ic)}<span>${label}</span>${count ? `<span class="nav-count ${live ? "live" : ""}">${count}</span>` : ""}</button>`).join("")}
+    </div>`).join("");
+}
+
+function go(view) {
+  const target = BUILT.has(view) ? view : "placeholder";
+  $$(".view").forEach((v) => v.classList.toggle("active", v.dataset.view === target));
+  const navKey = view === "experiment" ? "experiments" : view;
+  $$(".nav-item").forEach((n) => n.classList.toggle("active", n.dataset.go === navKey));
+  const label = NAV.flatMap((g) => g.items).find((i) => i[0] === navKey)?.[1] || "Experiment";
+  $("#crumb").textContent = view === "experiment" ? "Invoice extraction prompt comparison" : label;
+  if (target === "placeholder") $("#ph-title").textContent = label;
+  $("#app").classList.remove("nav-open");
+  if (location.hash !== "#" + view) history.replaceState(null, "", "#" + view);
+  window.scrollTo({ top: 0, behavior: "instant" });
+  if (target === "overview") drawArea();
+  if (target === "experiment") drawForest();
+}
+
+/* ================================================================
+   Charts (inline SVG, theme-aware)
+   ================================================================ */
+function sparkline(svg) {
+  const pts = svg.dataset.spark.split(",").map(Number);
+  const color = cssVar("--" + (svg.dataset.color || "accent"));
+  const w = 110, h = 36, min = Math.min(...pts), max = Math.max(...pts);
+  const xy = pts.map((p, i) => [i * (w / (pts.length - 1)), h - 4 - ((p - min) / (max - min || 1)) * (h - 8)]);
+  const d = xy.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+  const id = "g" + Math.random().toString(36).slice(2, 8);
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  svg.innerHTML = `<defs><linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".35"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
+    <path d="${d} L${w} ${h} L0 ${h}Z" fill="url(#${id})"/><path d="${d}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="${xy.at(-1)[0]}" cy="${xy.at(-1)[1]}" r="2.6" fill="${color}"/>`;
+}
+
+function drawArea() {
+  const svg = $("#area-chart");
+  const days = ["21 Nov", "22", "23", "24", "25", "26", "27", "28"];
+  const req = [24, 31, 28, 46, 62, 88, 412, 593];
+  const ok = [22, 29, 26, 41, 57, 82, 384, 563];
+  const W = 720, H = 240, L = 40, B = 26, T = 12, R = 8, max = 650;
+  const x = (i) => L + i * ((W - L - R) / (req.length - 1));
+  const y = (v) => H - B - (v / max) * (H - B - T);
+  const line = (arr) => arr.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join(" ");
+  const acc = cssVar("--accent"), good = cssVar("--good"), grid = cssVar("--grid"), muted = cssVar("--muted");
+  let g = "";
+  [0, 200, 400, 600].forEach((v) => { g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${grid}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="10.5" fill="${muted}" font-family="Geist Mono">${v}</text>`; });
+  days.forEach((d, i) => { g += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="${muted}">${d}</text>`; });
+  svg.innerHTML = `<defs>
+      <linearGradient id="ga" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${acc}" stop-opacity=".32"/><stop offset="1" stop-color="${acc}" stop-opacity="0"/></linearGradient>
+    </defs>${g}
+    <path d="${line(req)} L${x(req.length - 1)} ${H - B} L${x(0)} ${H - B}Z" fill="url(#ga)"/>
+    <path d="${line(req)}" fill="none" stroke="${acc}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" style="stroke-dasharray:1400;stroke-dashoffset:1400;animation:draw 1.2s var(--ease) forwards"/>
+    <path d="${line(ok)}" fill="none" stroke="${good}" stroke-width="1.8" stroke-dasharray="4 4" stroke-linecap="round"/>
+    ${req.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="3.2" fill="${cssVar("--surface")}" stroke="${acc}" stroke-width="1.8"><title>${days[i]}: ${v} requests, ${ok[i]} passed</title></circle>`).join("")}`;
+}
+
+function drawForest() {
+  const svg = $("#forest");
+  const W = 640, L = 120, R = 24, muted = cssVar("--muted"), grid = cssVar("--grid"), good = cssVar("--good"), text = cssVar("--text");
+  // log-ish scale for lifts from -50% to +2500%
+  const toX = (v) => { const s = Math.log10(1 + v) - Math.log10(0.5); return L + (s / (Math.log10(26) - Math.log10(0.5))) * (W - L - R); };
+  const rows = [{ name: "prompt_v2", lift: 11.57, lo: 0.90, hi: 22.24, p: 0.983 }];
+  let s = "";
+  [-0.5, 0, 1, 5, 25].forEach((v) => {
+    s += `<line x1="${toX(v)}" x2="${toX(v)}" y1="18" y2="120" stroke="${v === 0 ? cssVar("--border-strong") : grid}" stroke-width="${v === 0 ? 1.5 : 1}" ${v === 0 ? "" : 'stroke-dasharray="3 4"'}/>
+          <text x="${toX(v)}" y="140" text-anchor="middle" font-size="10.5" fill="${muted}" font-family="Geist Mono">${v === 0 ? "0" : (v > 0 ? "+" : "") + Math.round(v * 100) + "%"}</text>`;
+  });
+  s += `<text x="${toX(0)}" y="12" text-anchor="middle" font-size="10.5" fill="${muted}">no effect</text>`;
+  rows.forEach((r, i) => {
+    const cy = 70 + i * 40;
+    s += `<text x="${L - 14}" y="${cy + 4}" text-anchor="end" font-size="12.5" fill="${text}" font-family="Geist Mono">${r.name}</text>
+      <rect x="${toX(r.lo)}" y="${cy - 9}" width="${toX(r.hi) - toX(r.lo)}" height="18" rx="9" fill="${good}" fill-opacity=".18"/>
+      <line x1="${toX(r.lo)}" x2="${toX(r.hi)}" y1="${cy}" y2="${cy}" stroke="${good}" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="${toX(r.lift)}" cy="${cy}" r="7" fill="${good}" stroke="${cssVar("--surface")}" stroke-width="3"/>
+      <text x="${toX(r.lift)}" y="${cy - 16}" text-anchor="middle" font-size="12" font-weight="600" fill="${good}">+${Math.round(r.lift * 100).toLocaleString()}% · ${(r.p * 100).toFixed(1)}%</text>`;
+  });
+  s += `<text x="${(W + L) / 2}" y="162" text-anchor="middle" font-size="10.5" fill="${muted}">relative lift vs control (log scale) · shaded band = 95% credible interval</text>`;
+  svg.innerHTML = s;
+}
+
+/* ================================================================
+   Views
+   ================================================================ */
+function renderOverviewExperiments() {
+  $("#ov-experiments").innerHTML = EXPERIMENTS.slice(0, 4).map((e) => {
+    const pct = e.total ? e.done / e.total : 0;
+    const tone = e.verdict === "win" ? "good" : e.verdict === "none" ? "" : "";
+    const label = e.verdict === "win" ? `<span class="good">Winner found · ${(e.best * 100).toFixed(1)}%</span>` : e.verdict === "none" ? "No winner · keep control" : e.best ? `Leading ${(e.best * 100).toFixed(0)}%` : "Not started";
+    return `<a class="exp-mini" data-go="${e.id === "inv" ? "experiment" : "experiments"}">
+      <div class="top"><span class="title">${esc(e.name)}</span>${statusBadge(e.status)}</div>
+      <div class="sub">${e.type} · ${e.variants.length} variants</div>
+      <div class="meter ${tone}"><i style="width:${(pct * 100).toFixed(0)}%"></i></div>
+      <div class="foot"><span class="mono">${e.done} / ${e.total}</span><span>${label}</span></div></a>`;
+  }).join("");
+}
+
+let expFilter = "All";
+function renderExperiments() {
+  const counts = { All: EXPERIMENTS.length };
+  EXPERIMENTS.forEach((e) => { counts[e.status] = (counts[e.status] || 0) + 1; });
+  $("#exp-filters").innerHTML = ["All", "running", "analysing", "draft"].map((f) => `<button class="chip ${f === expFilter ? "on" : ""}" data-filter="${f}">${f[0].toUpperCase() + f.slice(1)}<span class="n">${counts[f] || 0}</span></button>`).join("");
+  const q = ($("#exp-search").value || "").toLowerCase();
+  const rows = EXPERIMENTS.filter((e) => (expFilter === "All" || e.status === expFilter) && (e.name + e.hyp).toLowerCase().includes(q));
+  $("#exp-rows").innerHTML = rows.length ? rows.map((e) => {
+    const pct = e.total ? e.done / e.total : 0;
+    const best = e.best == null ? '<span class="muted">—</span>' : `<b class="${e.best >= 0.95 ? "good" : ""}">${(e.best * 100).toFixed(1)}%</b>`;
+    return `<tr class="clickable" data-go="${e.id === "inv" ? "experiment" : "experiments"}">
+      <td><div class="cell-title">${esc(e.name)}</div><div class="cell-sub">${esc(e.hyp)}</div></td>
+      <td><span class="badge b-accent">${e.type}</span></td>
+      <td><div class="row" style="gap:4px">${e.variants.map((v, i) => `<span class="badge ${i ? "b-info" : "b-outline"} mono">${v}</span>`).join("")}</div></td>
+      <td style="min-width:150px"><div class="meter"><i style="width:${(pct * 100).toFixed(0)}%"></i></div><div class="muted mono" style="font-size:11.5px;margin-top:4px">${e.done} / ${e.total}</div></td>
+      <td>${best}</td><td>${statusBadge(e.status)}</td></tr>`;
+  }).join("") : `<tr><td colspan="6" style="text-align:center;padding:40px" class="muted">No experiments match these filters.</td></tr>`;
+}
+
+function renderVariantCards() {
+  $("#variant-cards").innerHTML = `
+    <div class="variant-card"><span class="badge b-outline alloc">control · 50%</span><span class="key">control</span>
+      <div class="model">gpt-oss-20b</div><div class="prompt">Invoice extractor v1 · key list only</div>
+      <div class="big"><b class="bad">7.8%</b><span class="muted">fully correct · 5 / 64</span></div></div>
+    <div class="variant-card winner"><span class="badge b-good alloc">${icon("i-trophy")}winner · 50%</span><span class="key">prompt_v2</span>
+      <div class="model">gpt-oss-20b</div><div class="prompt">Invoice extractor v2 · schema + tax rules</div>
+      <div class="big"><b class="good">98.2%</b><span class="muted">fully correct · 55 / 56</span></div></div>`;
+}
+
+function renderHeat(kind) {
+  const c = CATS[kind];
+  const cell = (v, n) => {
+    const tone = v >= 0.8 ? "good" : v >= 0.4 ? "warn" : "bad";
+    return `<td class="h" style="background:var(--${tone}-soft);color:var(--${tone})">${(v * 100).toFixed(0)}%<div class="muted" style="font-size:10.5px;font-weight:400">n=${n}</div></td>`;
+  };
+  $("#heat").innerHTML = `<thead><tr><th>${kind[0].toUpperCase() + kind.slice(1)}</th><th>control</th><th>prompt_v2</th></tr></thead><tbody>` +
+    c.rows.map((r, i) => `<tr><td>${r}</td>${cell(c.data[i][0], c.n[i][0])}${cell(c.data[i][1], c.n[i][1])}</tr>`).join("") + "</tbody>";
+}
+
+let traceFilter = "All";
+function renderTraces() {
+  $("#trace-filters").innerHTML = ["All", "passed", "failed"].map((f) => `<button class="chip ${f === traceFilter ? "on" : ""}" data-tfilter="${f}">${f[0].toUpperCase() + f.slice(1)}</button>`).join("");
+  const rows = TRACES.filter((t) => traceFilter === "All" || t[3] === traceFilter);
+  $("#trace-rows").innerHTML = rows.map((t) => `<tr class="clickable" data-trace="${t[0]}">
+    <td class="mono">${t[0]}</td><td>${esc(t[1])}</td><td class="mono">${t[2]}</td><td>${statusBadge(t[3])}</td>
+    <td class="mono">${t[4].toLocaleString()} ms</td><td class="mono">$${t[5].toFixed(6)}</td><td>${statusBadge("delivered")}</td></tr>`).join("");
+  $("#all-traces").innerHTML = TRACES.map((t, i) => `<tr class="clickable" data-trace="${t[0]}">
+    <td class="mono">${t[0]}</td><td><span class="badge b-outline">${i % 3 === 0 ? "gateway" : "experiment"}</span></td>
+    <td class="muted">${i % 3 === 0 ? (i === 6 ? "kill switch" : "canary · 25%") : "Flagsmith variant"}</td>
+    <td>gpt-oss-20b · extractor ${t[2] === "control" ? "v1" : "v2"}</td><td>${statusBadge(t[3])}</td>
+    <td class="mono">${t[4].toLocaleString()} ms</td><td class="mono">$${t[5].toFixed(6)}</td></tr>`).join("");
+}
+
+function openTrace(id) {
+  const t = TRACES.find((x) => x[0] === id) || TRACES[0];
+  $("#d-id").textContent = t[0];
+  $("#d-status").innerHTML = statusBadge(t[3]);
+  const kv = [["Identity", "exp_eb5a:smp_" + t[0].slice(4, 10)], ["Variant", t[2]], ["Routing", "Flagsmith experiment"], ["Model", "gpt-oss-20b (Groq)"], ["Prompt", "Invoice extractor " + (t[2] === "control" ? "v1" : "v2")], ["Tokens", t[2] === "control" ? "281 / 113" : "642 / 181"], ["Latency", t[4] + " ms"], ["Cost", "$" + t[5].toFixed(6)], ["Retries", t[2] === "control" ? "0" : "1"]];
+  $("#d-kv").innerHTML = kv.map(([k, v]) => `<div><small>${k}</small><b class="${k === "Identity" || k === "Variant" ? "mono" : ""}">${v}</b></div>`).join("");
+  const steps = [["Flagsmith assignment", 24], ["Input processing", 85], ["Model call", t[4] - 140], ["Evaluation", 22], ["Store + events", 9]];
+  const total = steps.reduce((a, s) => a + s[1], 0); let off = 0;
+  $("#d-wf").innerHTML = steps.map(([k, v]) => { const r = `<div class="wf-row"><span class="muted">${k}</span><div class="wf-track"><div class="wf-bar" style="left:${(off / total) * 100}%;width:${Math.max(1.5, (v / total) * 100)}%"></div></div><span class="mono" style="text-align:right">${v} ms</span></div>`; off += v; return r; }).join("");
+  $("#d-input").textContent = "TAX INVOICE\n" + t[1].split(" · ")[1] + "\nGSTIN/UIN: 07LETDQ1422Z5ZL   State: Delhi\nInvoice No.: NOV/2026/3186   Date: 14 Oct 2026\nSub Total 201,091.14 · IGST 5% 10,054.56 · Freight 650.00\nGrand Total INR 211,795.70";
+  $("#d-out").textContent = t[3] === "passed" ? '{\n  "invoice_date": "2026-10-14",\n  "gst_rate": 5,\n  "total": 211795.70\n}' : '{\n  "invoice_date": "14/10/2026",\n  "gst_rate": "5%",\n  "total": "211,795.70"\n}';
+  $("#d-exp").textContent = '{\n  "invoice_date": "2026-10-14",\n  "gst_rate": 5,\n  "total": 211795.70\n}';
+  $("#d-events").innerHTML = ["$flag_exposure", t[3] === "passed" ? "…_success" : null, "…_quality", "…_latency_ms", "…_cost_usd"].filter(Boolean)
+    .map((e) => `<div class="row" style="font-size:12.5px">${statusBadge("delivered")}<span class="mono">${e}</span><span class="spacer"></span><span class="muted">attempt 1</span></div>`).join("");
+  openLayer("#drawer");
+}
+
+/* deployments */
+const STAGES = [5, 25, 50, 100];
+let stageIdx = 1, killed = false;
+function renderDeploy() {
+  const pct = killed ? 0 : STAGES[stageIdx];
+  $("#seg-stable").style.flexBasis = (100 - pct) + "%";
+  $("#seg-cand").style.flexBasis = pct + "%";
+  $("#stable-pct").textContent = (100 - pct) + "%";
+  $("#cand-pct").textContent = pct + "%";
+  $("#route-bar").classList.toggle("killed", killed);
+  $("#seg-stable b").textContent = killed ? "Kill switch · all traffic on extractor v1" : "Stable · extractor v1";
+  $("#route-badge").className = "badge " + (killed ? "b-bad" : "b-good");
+  $("#route-badge").innerHTML = `<span class="dot"></span>${killed ? "Kill switch on" : pct === 100 ? "Fully released · in sync" : "Canary · in sync"}`;
+  $("#stages").innerHTML = STAGES.map((s, i) => `<div class="stage ${i < stageIdx ? "done" : i === stageIdx ? "current" : ""}"><div class="node">${i < stageIdx ? "✓" : i + 1}</div>${s}%</div>`).join("");
+  $("#stage-next").disabled = killed || stageIdx === STAGES.length - 1;
+  $("#stage-back").disabled = killed || stageIdx === 0;
+  $("#kill").setAttribute("aria-checked", String(killed));
+  $("#kill-card").classList.toggle("on", killed);
+}
+
+function renderReleases() {
+  $("#releases").innerHTML = `
+    <div class="card card-pad" style="background:var(--surface-2);box-shadow:none">
+      <div class="row"><b style="font-weight:600">Release extractor v2 · canary 25% → 100%</b><span class="badge b-good"><span class="dot"></span>approved</span><span class="spacer"></span><span class="muted" style="font-size:12px">by Akshith · 2h ago</span></div>
+      <div class="muted" style="font-size:12.5px;margin-top:4px">From experiment <a class="info" data-go="experiment" href="#experiment">Invoice extraction prompt comparison</a></div>
+      <div class="evidence"><div class="ev"><small>Chance to beat control</small><b class="good">98.3%</b></div><div class="ev"><small>Fully correct</small><b>98.2% vs 7.8%</b></div><div class="ev"><small>Integrity issues</small><b>0</b></div></div>
+    </div>
+    <div class="card card-pad mt" style="background:var(--surface-2);box-shadow:none">
+      <div class="row"><b style="font-weight:600">Release gpt-oss-120b router · full</b><span class="badge b-warn"><span class="dot"></span>pending</span></div>
+      <div class="muted" style="font-size:12.5px;margin-top:4px">Evidence: 42.4% chance to beat control · 2× cost — no improvement found</div>
+      <div class="row mt"><button class="btn btn-ghost btn-sm" data-toast="Release rejected · reason recorded" data-tone="bad">Reject</button><button class="btn btn-primary btn-sm" disabled title="Evidence does not support this release">Approve</button><span class="muted" style="font-size:12px">Approval blocked: evidence does not support promotion</span></div>
+    </div>`;
+  $("#timeline").innerHTML = [
+    ["good", "Canary advanced to 25%", "Akshith · reason: experiment evidence · 2h ago"],
+    ["info", "Release approved", "Flagsmith mx_route weight set to 5% · 2h ago"],
+    ["bad", "Kill switch on → off", "E2E check of fallback routing · 3h ago"],
+    ["", "Baseline recorded: extractor v1", "Override note: production config before the experiment · 3h ago"],
+  ].map(([t, a, b]) => `<div class="tl-item ${t}"><b>${a}</b><p>${b}</p></div>`).join("");
+}
+
+/* prompt studio */
+let promptVer = 2, promptMode = "edit";
+function renderPrompt() {
+  const hl = (s) => esc(s).replace(/\{\{(.*?)\}\}/g, '<span class="var">{{$1}}</span>');
+  if (promptMode === "edit") {
+    $("#prompt-code").innerHTML = PROMPTS[promptVer].split("\n").map((l) => `<span class="ln">${hl(l) || "&nbsp;"}</span>`).join("");
+  } else {
+    const a = PROMPTS[1].split("\n"), b = PROMPTS[2].split("\n");
+    $("#prompt-code").innerHTML = a.map((l) => `<span class="ln del">${hl(l) || "&nbsp;"}</span>`).join("") + b.map((l) => `<span class="ln add">${hl(l) || "&nbsp;"}</span>`).join("");
+  }
+}
+
+/* playground */
+const PG = [
+  { cfg: "gpt-oss-20b · router v1", out: "billing", ok: true, ms: 382, cost: "$0.000016", logo: "#f55036" },
+  { cfg: "gpt-oss-120b · router v1", out: "billing", ok: true, ms: 439, cost: "$0.000030", logo: "#f55036" },
+  { cfg: "qwen3.8-27b · router v1", out: "refund_request", ok: false, ms: 265, cost: "unknown", logo: "#7c5cff" },
+];
+function renderPlayground(running = false) {
+  $("#pg-grid").innerHTML = PG.map((p) => `
+    <div class="card card-pad">
+      <div class="row"><span class="model-ico" style="background:${p.logo}">${p.cfg[0].toUpperCase()}</span><b style="font-size:13.5px;font-weight:600">${p.cfg}</b></div>
+      <div class="pg-out mt">${running ? '<span class="muted">Running…</span>' : esc(p.out)}</div>
+      <div class="pg-meta">${running ? "" : `${statusBadge(p.ok ? "passed" : "failed")}<span class="mono">${p.ms} ms</span><span class="mono ${p.cost === "unknown" ? "warn" : ""}">${p.cost}</span>`}</div>
+    </div>`).join("");
+}
+
+/* catalog */
+function renderCatalog() {
+  $("#catalog").innerHTML = CATALOG.map(([n, c]) => `<button class="cat-item" data-toast="Connect ${n}: enter an API key"><span class="prov-logo" style="background:${c}">${n[0]}</span><span>${n}</span></button>`).join("");
+}
+
+/* ================================================================
+   Overlays: modal, drawer, palette
+   ================================================================ */
+let openLayers = [];
+function openLayer(sel) {
+  const el = $(sel); el.classList.add("on"); el.setAttribute("aria-hidden", "false");
+  $("#scrim").classList.add("on"); openLayers.push(sel);
+  const f = el.querySelector("input, textarea, button:not([data-close])"); if (f) setTimeout(() => f.focus(), 60);
+}
+function closeTop() {
+  const sel = openLayers.pop(); if (!sel) return;
+  const el = $(sel); el.classList.remove("on"); el.setAttribute("aria-hidden", "true");
+  if (!openLayers.length) $("#scrim").classList.remove("on");
+}
+
+/* palette */
+const PAL = [
+  ...NAV.flatMap((g) => g.items.map(([id, label, ic]) => ({ label, hint: g.group, ic, act: () => go(id) }))),
+  { label: "Invoice extraction prompt comparison", hint: "Experiment", ic: "i-flask", act: () => go("experiment") },
+  { label: "New experiment", hint: "Action", ic: "i-plus", act: () => openLayer("#wizard") },
+  { label: "Toggle theme", hint: "Action", ic: "i-sun", act: () => toggleTheme() },
+];
+let palSel = 0;
+function renderPalette() {
+  const q = $("#pal-input").value.toLowerCase();
+  const items = PAL.filter((p) => p.label.toLowerCase().includes(q));
+  palSel = Math.min(palSel, Math.max(0, items.length - 1));
+  $("#pal-list").innerHTML = items.length ? items.map((p, i) => `<button class="pal-item ${i === palSel ? "sel" : ""}" data-pal="${PAL.indexOf(p)}">${icon(p.ic)}${esc(p.label)}<small>${p.hint}</small></button>`).join("") : '<div class="muted" style="padding:18px;text-align:center">No results</div>';
+  return items;
+}
+
+/* wizard */
+let wzStep = 1;
+function renderWizard() {
+  $$("#wizard [data-step]").forEach((s) => (s.hidden = Number(s.dataset.step) !== wzStep));
+  $$("#wz-steps i").forEach((s, i) => s.classList.toggle("on", i < wzStep));
+  $("#wz-sub").textContent = `Step ${wzStep} of 4 · ` + ["What are you comparing?", "Data and variants", "Success and guardrails", "Preflight checks"][wzStep - 1];
+  $("#wz-next").textContent = wzStep === 4 ? "Launch experiment" : "Continue";
+  $("#wz-back").style.visibility = wzStep === 1 ? "hidden" : "visible";
+}
+
+/* theme */
+function toggleTheme() {
+  const html = document.documentElement;
+  const next = html.dataset.theme === "dark" ? "light" : "dark";
+  html.dataset.theme = next;
+  try { localStorage.setItem("mx-proto-theme", next); } catch (e) {}
+  $("#theme use").setAttribute("href", next === "dark" ? "#i-sun" : "#i-moon");
+  $$("svg[data-spark]").forEach(sparkline);
+  drawArea(); drawForest();
+}
+
+/* ================================================================
+   Events
+   ================================================================ */
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-go],[data-open],[data-close],[data-toast],[data-filter],[data-tfilter],[data-trace],[data-tab],[data-tab-jump],[data-pal],[data-type],[data-cat],[data-mode],.ver,.tmpl");
+  if (!t) return;
+  if (t.dataset.go) { e.preventDefault(); go(t.dataset.go); }
+  if (t.dataset.open) { if (t.dataset.open === "wizard") { wzStep = 1; renderWizard(); } if (t.dataset.open === "palette") { $("#pal-input").value = ""; palSel = 0; renderPalette(); } openLayer("#" + t.dataset.open); }
+  if (t.hasAttribute("data-close")) closeTop();
+  if (t.dataset.toast) toast(t.dataset.toast, t.dataset.tone || "good");
+  if (t.dataset.filter) { expFilter = t.dataset.filter; renderExperiments(); }
+  if (t.dataset.tfilter) { traceFilter = t.dataset.tfilter; renderTraces(); }
+  if (t.dataset.trace) openTrace(t.dataset.trace);
+  if (t.dataset.tab || t.dataset.tabJump) {
+    const k = t.dataset.tab || t.dataset.tabJump;
+    $$("#exp-tabs .tab").forEach((b) => b.classList.toggle("on", b.dataset.tab === k));
+    $$(".tab-panel").forEach((p) => p.classList.toggle("on", p.dataset.panel === k));
+    if (t.dataset.tabJump) $("#exp-tabs").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  if (t.dataset.pal) { closeTop(); PAL[Number(t.dataset.pal)].act(); }
+  if (t.hasAttribute("data-type")) $$(".type-opt").forEach((b) => b.classList.toggle("on", b === t));
+  if (t.dataset.cat) { $$("#cat-seg button").forEach((b) => b.classList.toggle("on", b === t)); renderHeat(t.dataset.cat); }
+  if (t.dataset.mode) { promptMode = t.dataset.mode; $$("#prompt-mode button").forEach((b) => b.classList.toggle("on", b === t)); renderPrompt(); }
+  if (t.classList.contains("ver")) { promptVer = Number(t.dataset.v); promptMode = "edit"; $$(".ver").forEach((b) => b.classList.toggle("on", b === t)); $$("#prompt-mode button").forEach((b, i) => b.classList.toggle("on", i === 0)); renderPrompt(); }
+  if (t.classList.contains("tmpl")) $$(".tmpl").forEach((b) => b.classList.toggle("on", b === t));
+});
+
+$("#scrim").addEventListener("click", () => { while (openLayers.length) closeTop(); });
+$("#exp-search").addEventListener("input", renderExperiments);
+$("#theme").addEventListener("click", toggleTheme);
+$("#collapse").addEventListener("click", () => $("#app").classList.toggle("collapsed"));
+$("#menu").addEventListener("click", () => $("#app").classList.toggle("nav-open"));
+$$(".seg").forEach((seg) => { if (!seg.id) seg.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) $$("button", seg).forEach((x) => x.classList.toggle("on", x === b)); }); });
+
+$("#stage-next").addEventListener("click", () => { stageIdx = Math.min(STAGES.length - 1, stageIdx + 1); renderDeploy(); toast(`Candidate advanced to ${STAGES[stageIdx]}% · Flagsmith updated`); });
+$("#stage-back").addEventListener("click", () => { stageIdx = Math.max(0, stageIdx - 1); renderDeploy(); toast(`Candidate rolled back to ${STAGES[stageIdx]}%`, "warn"); });
+$("#kill").addEventListener("click", () => {
+  if (killed) { killed = false; renderDeploy(); toast("Kill switch off · canary restored"); return; }
+  $("#kill-reason").value = ""; openLayer("#confirm-kill");
+});
+$("#kill-confirm").addEventListener("click", () => {
+  if ($("#kill-reason").value.trim().length < 3) { $("#kill-reason").focus(); $("#kill-reason").style.borderColor = "var(--bad)"; return; }
+  $("#kill-reason").style.borderColor = ""; killed = true; closeTop(); renderDeploy(); toast("Kill switch on · all traffic on extractor v1", "bad");
+});
+
+$("#wz-next").addEventListener("click", () => { if (wzStep < 4) { wzStep++; renderWizard(); } else { closeTop(); toast("Experiment launched · Flagsmith flag, variants and metrics created"); go("experiments"); } });
+$("#wz-back").addEventListener("click", () => { wzStep = Math.max(1, wzStep - 1); renderWizard(); });
+
+$("#pg-run").addEventListener("click", () => { renderPlayground(true); setTimeout(() => { renderPlayground(false); toast("3 configurations ran · not sent to Flagsmith", "info"); }, 900); });
+
+const drop = $("#drop");
+["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("drag"); }));
+["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("drag"); if (ev === "drop") toast("Imported 120 samples · 0 duplicates skipped"); }));
+drop.addEventListener("click", () => toast("File picker would open here", "info"));
+
+$("#pal-input").addEventListener("input", () => { palSel = 0; renderPalette(); });
+$("#pal-input").addEventListener("keydown", (e) => {
+  const items = renderPalette();
+  if (e.key === "ArrowDown") { palSel = Math.min(items.length - 1, palSel + 1); renderPalette(); e.preventDefault(); }
+  if (e.key === "ArrowUp") { palSel = Math.max(0, palSel - 1); renderPalette(); e.preventDefault(); }
+  if (e.key === "Enter" && items[palSel]) { closeTop(); items[palSel].act(); }
+});
+
+document.addEventListener("keydown", (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("#pal-input").value = ""; palSel = 0; renderPalette(); openLayer("#palette"); }
+  if (e.key === "Escape" && openLayers.length) closeTop();
+});
+window.addEventListener("hashchange", () => go(location.hash.slice(1) || "overview"));
+
+/* ================================================================
+   Boot
+   ================================================================ */
+(function boot() {
+  try { const saved = localStorage.getItem("mx-proto-theme"); if (saved) document.documentElement.dataset.theme = saved; } catch (e) {}
+  $("#theme use").setAttribute("href", document.documentElement.dataset.theme === "dark" ? "#i-sun" : "#i-moon");
+  const style = document.createElement("style"); style.textContent = "@keyframes draw{to{stroke-dashoffset:0}}"; document.head.appendChild(style);
+  renderNav(); renderOverviewExperiments(); renderExperiments(); renderVariantCards(); renderHeat("layout");
+  renderTraces(); renderDeploy(); renderReleases(); renderPrompt(); renderPlayground(); renderCatalog(); renderWizard();
+  $$("svg[data-spark]").forEach(sparkline);
+  go(location.hash.slice(1) || "overview");
+})();
+</script>
+</body>
+</html>
