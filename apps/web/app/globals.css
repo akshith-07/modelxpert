@@ -1,80 +1,158 @@
 @import "tailwindcss";
 
-:root {
-  --bg: #f7f7f8;
-  --panel: #ffffff;
-  --panel-2: #f2f2f4;
-  --border: #e4e4e7;
-  --text: #18181b;
-  --muted: #71717a;
-  --accent: #6d28d9;
-  --accent-soft: #ede9fe;
-  --good: #047857;
-  --good-soft: #d1fae5;
-  --bad: #b91c1c;
-  --bad-soft: #fee2e2;
-  --warn: #b45309;
-  --warn-soft: #fef3c7;
-  --info: #1d4ed8;
-  --info-soft: #dbeafe;
+/* ModelXpert design system ("Signal"): ink surfaces, one violet accent, and semantic
+   good / warn / bad / info colors reserved for evidence. Dark is the default theme;
+   [data-theme="light"] on <html> switches to light. */
+
+:root,
+[data-theme="dark"] {
+  --bg: #0a0b0f;
+  --bg-elev: #0f1117;
+  --panel: #13151d;
+  --panel-2: #191c26;
+  --panel-3: #212533;
+  --border: #252937;
+  --border-strong: #343a4d;
+  --text: #ecedf3;
+  --text-2: #b4b8c8;
+  --muted: #8a8fa3;
+  --accent: #8b7cf6;
+  --accent-strong: #a597ff;
+  --accent-soft: rgba(139, 124, 246, 0.14);
+  --accent-ring: rgba(139, 124, 246, 0.45);
+  --good: #34d3a8;
+  --good-soft: rgba(52, 211, 168, 0.13);
+  --warn: #f5b546;
+  --warn-soft: rgba(245, 181, 70, 0.13);
+  --bad: #f4707e;
+  --bad-soft: rgba(244, 112, 126, 0.13);
+  --info: #5fb3ff;
+  --info-soft: rgba(95, 179, 255, 0.13);
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px -12px rgba(0, 0, 0, 0.6);
+  --shadow-pop: 0 24px 64px -16px rgba(0, 0, 0, 0.7), 0 0 0 1px var(--border);
+  --grid: rgba(255, 255, 255, 0.05);
+  --glow: radial-gradient(600px 300px at 10% -10%, rgba(139, 124, 246, 0.16), transparent 60%),
+    radial-gradient(500px 260px at 100% 0%, rgba(52, 211, 168, 0.07), transparent 60%);
+  color-scheme: dark;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0b0b0f;
-    --panel: #131318;
-    --panel-2: #1b1b22;
-    --border: #2a2a33;
-    --text: #ececf1;
-    --muted: #9b9ba8;
-    --accent: #a78bfa;
-    --accent-soft: #2e1f5e;
-    --good: #34d399;
-    --good-soft: #0f3a2c;
-    --bad: #f87171;
-    --bad-soft: #4a1717;
-    --warn: #fbbf24;
-    --warn-soft: #43320b;
-    --info: #60a5fa;
-    --info-soft: #10264a;
-  }
+[data-theme="light"] {
+  --bg: #f6f6f9;
+  --bg-elev: #fbfbfd;
+  --panel: #ffffff;
+  --panel-2: #f3f3f7;
+  --panel-3: #e9e9f0;
+  --border: #e4e4ec;
+  --border-strong: #d2d2de;
+  --text: #15161c;
+  --text-2: #3d4152;
+  --muted: #6b7084;
+  --accent: #5b45e0;
+  --accent-strong: #4a34cf;
+  --accent-soft: rgba(91, 69, 224, 0.09);
+  --accent-ring: rgba(91, 69, 224, 0.35);
+  --good: #0b8f6b;
+  --good-soft: rgba(11, 143, 107, 0.1);
+  --warn: #a96500;
+  --warn-soft: rgba(201, 125, 0, 0.12);
+  --bad: #c62f43;
+  --bad-soft: rgba(198, 47, 67, 0.09);
+  --info: #1f6fd1;
+  --info-soft: rgba(31, 111, 209, 0.09);
+  --shadow: 0 1px 2px rgba(20, 20, 40, 0.05), 0 8px 24px -16px rgba(20, 20, 40, 0.18);
+  --shadow-pop: 0 24px 64px -20px rgba(20, 20, 40, 0.3), 0 0 0 1px var(--border);
+  --grid: rgba(20, 20, 40, 0.06);
+  --glow: radial-gradient(600px 300px at 10% -10%, rgba(91, 69, 224, 0.07), transparent 60%);
+  color-scheme: light;
 }
 
 @theme inline {
   --color-bg: var(--bg);
+  --color-bg-elev: var(--bg-elev);
   --color-panel: var(--panel);
   --color-panel-2: var(--panel-2);
+  --color-panel-3: var(--panel-3);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-text: var(--text);
+  --color-text-2: var(--text-2);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
   --color-accent-soft: var(--accent-soft);
   --color-good: var(--good);
   --color-good-soft: var(--good-soft);
-  --color-bad: var(--bad);
-  --color-bad-soft: var(--bad-soft);
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-mono-face), ui-monospace, SFMono-Regular, monospace;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --shadow-card: var(--shadow);
+  --shadow-pop: var(--shadow-pop);
+  --animate-rise: rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-html, body {
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+html,
+body {
   background: var(--bg);
   color: var(--text);
 }
 
 body {
   font-family: var(--font-sans);
+  background-image: var(--glow);
+  background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
+  font-feature-settings: "ss01", "cv11";
+  font-size: 14px;
 }
 
 * {
   border-color: var(--border);
 }
 
+:focus-visible {
+  outline: 2px solid var(--accent-ring);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
 .mono {
   font-family: var(--font-mono);
+  letter-spacing: -0.01em;
+}
+
+/* Grid children default to min-width:auto, so wide charts and tables would push cards past the
+   viewport on phones. Let them shrink; wide content scrolls inside its own container instead. */
+.grid > * {
+  min-width: 0;
+}
+
+/* tabular numbers everywhere numbers line up */
+table, .tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* thin scrollbars that follow the theme */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
