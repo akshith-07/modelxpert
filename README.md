@@ -6,6 +6,14 @@ ModelXpert is an AI experimentation platform built on **Flagsmith Experimentatio
 
 > Built for WeMakeDevs **Toggle Wars: The Flagsmith Experimentation Hackathon**, Track 01: *Test Something Real*.
 
+## Demo video
+
+▶️ **Watch the demo on YouTube:** https://youtu.be/_Tysdg6CLiM
+
+[![ModelXpert demo video](https://img.youtube.com/vi/_Tysdg6CLiM/hqdefault.jpg)](https://youtu.be/_Tysdg6CLiM)
+
+A 6-minute walkthrough of the whole workflow (connect, build, try, prove, ship), three real experiments, and the results inside Flagsmith.
+
 ---
 
 ## The problem
