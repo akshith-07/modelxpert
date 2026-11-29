@@ -179,7 +179,10 @@ function IntervalChart({ primary, keys, controlKey }: { primary: any; keys: stri
   const t = (v: number) => Math.sign(v) * Math.log10(1 + Math.abs(v) * 10);
   const W = 640, L = 120, R = 28, rowH = 46, top = 26, H = top + rows.length * rowH + 40;
   const x = (v: number) => L + ((t(v) - t(lo)) / (t(hi) - t(lo))) * (W - L - R);
-  const ticks = [lo, lo / 2, 0, hi / 2, hi].filter((v, i, a) => a.findIndex((u) => Math.abs(u - v) < 1e-9) === i);
+  // 0 and the ends always; halfway ticks only where their labels will not collide on the log scale
+  const ticks = [0, lo, hi, lo / 2, hi / 2]
+    .reduce<number[]>((kept, v) => (kept.every((k) => Math.abs(x(v) - x(k)) >= 44) ? [...kept, v] : kept), [])
+    .sort((a, b) => a - b);
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto block h-auto w-full max-w-[760px]" role="img" aria-label="Lift versus control with 95% credible intervals">
       {ticks.map((v) => (
